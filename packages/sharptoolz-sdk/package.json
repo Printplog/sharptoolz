@@ -3,7 +3,6 @@
   "version": "0.4.1",
   "description": "Official JavaScript client and hosted-form loader for the SharpToolz API",
   "type": "module",
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/Printplog/sharptoolz",
