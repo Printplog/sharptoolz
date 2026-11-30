@@ -23,7 +23,8 @@ import {
   establishAuthenticatedSession,
   SESSION_EXPIRED_TOAST_ID,
 } from "@/lib/authSession";
-import { User, Mail, Lock } from "lucide-react";
+import { User, Mail, Lock, Ticket } from "lucide-react";
+import type { AxiosError } from "axios";
 import { PremiumButton } from "@/components/ui/PremiumButton";
 import { sourceTracker } from "@/lib/utils/sourceTracker";
 import { trackSignUp } from "@/lib/utils/googleAnalytics";
@@ -38,6 +39,11 @@ const registerSchema = z
     password: z.string().min(6, "Password must be at least 6 characters"),
     confirmPassword: z.string().min(6, "Confirm your password"),
     referred_by: z.string().optional(),
+    promo_code: z
+      .string()
+      .max(40, "Promo code is too long")
+      .regex(/^[A-Za-z0-9_-]*$/, "Promo codes only use letters, numbers, - and _")
+      .optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -58,6 +64,7 @@ const fields: {
   { name: "password", label: "Password", type: "password", placeholder: "••••••••", icon: Lock },
   { name: "confirmPassword", label: "Confirm Password", type: "password", placeholder: "••••••••", icon: Lock },
   { name: "referred_by", label: "Referral Code (Optional)", placeholder: "Referrer's username", icon: User },
+  { name: "promo_code", label: "Promo Code (Optional)", placeholder: "e.g. WELCOME5", icon: Ticket },
 ];
 
 interface Props {
@@ -69,6 +76,13 @@ export default function Register({ dialog = false }: Props) {
   const { closeDialog } = useDialogStore();
   const [searchParams] = useSearchParams();
   const refFromUrl = searchParams.get("ref");
+  const promoFromUrl = (searchParams.get("promo") || "").toUpperCase();
+
+  const { data: settings } = useQuery({
+    queryKey: ["siteSettings"],
+    queryFn: getSiteSettings,
+  });
+  const referralsOn = settings?.enable_referrals !== false;
 
   const form = useForm<RegisterSchema>({
     resolver: zodResolver(registerSchema),
@@ -78,6 +92,7 @@ export default function Register({ dialog = false }: Props) {
       password: "",
       confirmPassword: "",
       referred_by: refFromUrl || "",
+      promo_code: promoFromUrl,
     },
   });
 
@@ -179,14 +194,23 @@ export default function Register({ dialog = false }: Props) {
       }
     },
     onError: (error: Error) => {
+      const promoError = (error as AxiosError<{ promo_code?: string[] }>).response?.data?.promo_code?.[0];
+      if (promoError) {
+        form.setError("promo_code", { message: promoError });
+        toast.error(promoError);
+        return;
+      }
       toast.error(errorMessage(error));
     },
   });
 
   const onSubmit = async (values: RegisterSchema) => {
     const attribution = sourceTracker.getAttribution();
+    const { referred_by, promo_code, ...rest } = values;
     mutate({
-      ...values,
+      ...rest,
+      referred_by: referralsOn ? referred_by || undefined : undefined,
+      promo_code: promo_code?.trim().toUpperCase() || undefined,
       source: attribution?.source,
       medium: attribution?.medium,
       campaign: attribution?.campaign || undefined,
@@ -198,13 +222,8 @@ export default function Register({ dialog = false }: Props) {
     });
   };
 
-  const { data: settings } = useQuery({
-    queryKey: ["siteSettings"],
-    queryFn: getSiteSettings,
-  });
-
   const activeFields = fields.filter(f => {
-    if (f.name === "referred_by") return settings?.enable_referrals !== false;
+    if (f.name === "referred_by") return referralsOn;
     return true;
   });
 
@@ -239,6 +258,8 @@ export default function Register({ dialog = false }: Props) {
                           if (f.name === "username") {
                             const value = e.target.value.replace(/\s+/g, "");
                             inputField.onChange(value);
+                          } else if (f.name === "promo_code") {
+                            inputField.onChange(e.target.value.replace(/\s+/g, "").toUpperCase());
                           } else {
                             inputField.onChange(e);
                           }
