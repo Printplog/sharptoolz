@@ -18,6 +18,7 @@ export type Path =
   | `/admin/online-banking`
   | `/admin/online-banking/:id`
   | `/admin/payouts`
+  | `/admin/promo-codes`
   | `/admin/revenue-distribution`
   | `/admin/settings`
   | `/admin/svg-test-render`

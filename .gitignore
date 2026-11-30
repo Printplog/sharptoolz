@@ -25,3 +25,10 @@ dist-ssr
 .env
 .vercel
 .env*
+
+# Private test files: kept on the owner's computer only, never committed
+/20mb.svg
+/test-output-multiline.svg
+/public/test ID card new2.svg
+/public/card.svg
+/public/test-svgs/

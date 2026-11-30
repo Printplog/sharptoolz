@@ -24,6 +24,7 @@ import {
   ChevronRight,
   X,
   Network,
+  Ticket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
@@ -162,6 +163,11 @@ export default function Sidebar() {
       icon: <HandCoins className="h-4 w-4" />,
       label: "Payout Requests",
       to: "/admin/payouts",
+    },
+    {
+      icon: <Ticket className="h-4 w-4" />,
+      label: "Promo Codes",
+      to: "/admin/promo-codes",
     },
     {
       icon: <ChartPie className="h-4 w-4" />,
