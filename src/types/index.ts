@@ -63,6 +63,7 @@ export type RegisterPayload = {
   password: string;
   confirmPassword: string;
   referred_by?: string;
+  promo_code?: string;
   source?: string;
   medium?: string;
   campaign?: string;
