@@ -1,11 +1,12 @@
 import { getFernwayAccounts, getPurchasedTemplates } from "@/api/apiEndpoints";
+import { getEscortProfiles } from "@/api/escortEndpoints";
 import DocumentCard from "@/components/Dashboard/Documents/DocumentCard";
 import { FernwayMark } from "@/components/Dashboard/Tools/Fernway/FernwayLogo";
 import ToolGridSkeleton from "@/components/ToolGridSkeleton";
 import { Button } from "@/components/ui/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Search, Loader2, ChevronRight } from "lucide-react";
+import { Search, Loader2, ChevronRight, Heart } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useState, useEffect, useRef } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -18,6 +19,13 @@ export default function Documents() {
   const { data: bankingSummary } = useQuery({
     queryKey: ["fernway-accounts"],
     queryFn: getFernwayAccounts,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const { data: escortSummary } = useQuery({
+    queryKey: ["escort-profiles"],
+    queryFn: getEscortProfiles,
     staleTime: 60 * 1000,
     retry: false,
   });
@@ -100,6 +108,41 @@ export default function Documents() {
               </span>
             )}
             {((bankingSummary?.expiring_soon_count ?? 0) + (bankingSummary?.expired_count ?? 0)) > 0 && (
+              <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                Renewal due
+              </span>
+            )}
+          </div>
+        </div>
+
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-white/55 transition-colors group-hover:text-primary">
+          <span className="hidden sm:inline">Open</span>
+          <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
+
+      {/* Compact Escort Website shortcut */}
+      <Link
+        to="/escort-profiles"
+        className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:border-white/15 hover:bg-white/[0.05]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/15">
+            <Heart className="size-4 text-primary" />
+          </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <span className="text-sm font-medium text-white">Escort Website</span>
+            {(escortSummary?.count ?? 0) > 0 && (
+              <span className="text-xs text-white/45">
+                {escortSummary?.count} profile{escortSummary?.count === 1 ? "" : "s"}
+              </span>
+            )}
+            {(escortSummary?.unread_messages_total ?? 0) > 0 && (
+              <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                {escortSummary?.unread_messages_total} unread
+              </span>
+            )}
+            {((escortSummary?.expiring_soon_count ?? 0) + (escortSummary?.expired_count ?? 0)) > 0 && (
               <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                 Renewal due
               </span>

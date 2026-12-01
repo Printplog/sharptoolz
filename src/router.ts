@@ -13,6 +13,8 @@ export type Path =
   | `/admin/dashboard`
   | `/admin/docs`
   | `/admin/documents`
+  | `/admin/escort-profiles`
+  | `/admin/escort-profiles/:id`
   | `/admin/fonts`
   | `/admin/fonts/FontUploadDialog`
   | `/admin/online-banking`
@@ -49,6 +51,8 @@ export type Path =
   | `/documents`
   | `/documents/:id`
   | `/embed`
+  | `/escort-profiles`
+  | `/escort-profiles/:id`
   | `/online-banking`
   | `/online-banking/:id`
   | `/privacy`
@@ -63,12 +67,14 @@ export type Path =
   | `/terms`
   | `/tools`
   | `/tools/:id`
+  | `/tools/escort`
   | `/tools/fernway`
   | `/tutorials`
   | `/wallet`
 
 export type Params = {
   '/admin/api-network/:userId': { userId: string }
+  '/admin/escort-profiles/:id': { id: string }
   '/admin/online-banking/:id': { id: string }
   '/admin/templates/:id': { id: string }
   '/admin/tools/:id/templates': { id: string }
@@ -76,6 +82,7 @@ export type Params = {
   '/admin/users/:id': { id: string }
   '/all-tools/:id': { id: string }
   '/documents/:id': { id: string }
+  '/escort-profiles/:id': { id: string }
   '/online-banking/:id': { id: string }
   '/tools/:id': { id: string }
 }
