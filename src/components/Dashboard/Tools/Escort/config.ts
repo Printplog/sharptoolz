@@ -58,6 +58,7 @@ export const AVAILABILITY_OPTIONS = [
   { value: "evenings", label: "Evenings Only" },
   { value: "weekends", label: "Weekends Only" },
   { value: "by_appointment", label: "By Appointment" },
+  { value: "not_available", label: "Not Available" },
 ] as const;
 
 export const TAG_OPTIONS = [
@@ -82,7 +83,7 @@ export interface EscortFormState {
   hourly_rate: string;
   services: string[];
   available_days: string[];
-  availability: "available_now" | "evenings" | "weekends" | "by_appointment";
+  availability: "available_now" | "evenings" | "weekends" | "by_appointment" | "not_available";
   availability_note: string;
   is_available_now: boolean;
   is_verified: boolean;
