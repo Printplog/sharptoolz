@@ -536,6 +536,7 @@ export type SiteSettings = {
   global_announcement_link: string;
   enable_global_announcement: boolean;
   online_banking_url?: string;
+  escort_site_url?: string;
   
   // 5. Referral Program Configs
   enable_referrals: boolean;

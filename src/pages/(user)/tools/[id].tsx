@@ -9,6 +9,10 @@ export default function CreateDocument() {
     return <Navigate to="/tools/fernway" replace />;
   }
 
+  if (id === "escort") {
+    return <Navigate to="/tools/escort" replace />;
+  }
+
   return (
     <div className="dashboard-content">
       <SvgFormTranslator />

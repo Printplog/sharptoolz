@@ -1,0 +1,347 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  CreditCard,
+  RefreshCw,
+  ShieldCheck,
+  TestTube,
+  Wallet,
+} from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { FancyProgress } from "@/components/ui/FancyProgress";
+
+interface CreateEscortDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreateTest: () => void;
+  onCreateLive: () => void;
+  isSubmitting: boolean;
+  price: number;
+  walletBalance: number;
+  error?: string | null;
+}
+
+export function CreateEscortDialog({
+  open,
+  onOpenChange,
+  onCreateTest,
+  onCreateLive,
+  isSubmitting,
+  price,
+  walletBalance,
+  error,
+}: CreateEscortDialogProps) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (isSubmitting) {
+      setProgress(0);
+      const interval = setInterval(() => {
+        setProgress((prev) => (prev >= 90 ? 90 : prev + 15));
+      }, 250);
+      return () => clearInterval(interval);
+    } else if (!error) {
+      setProgress((prev) => (prev > 0 && prev < 100 ? 100 : prev));
+    } else {
+      setProgress(0);
+    }
+  }, [isSubmitting, error]);
+
+  useEffect(() => {
+    if (!open) {
+      setProgress(0);
+    }
+  }, [open]);
+
+  const isInsufficientFunds = error?.toLowerCase().includes("insufficient");
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSubmitting) onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        className="max-w-md p-0 overflow-hidden bg-transparent border-none shadow-none"
+        showCloseButton={false}
+        noShadow
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 10 }}
+          className="bg-[#0a0a0a]/90 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-8 relative overflow-hidden"
+        >
+          <AnimatePresence mode="wait">
+            {isSubmitting ? (
+              <motion.div
+                key="submitting"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="space-y-6 text-center py-4"
+              >
+                <div className="relative w-16 h-16 mx-auto">
+                  <div className="relative z-10 w-full h-full bg-primary/10 rounded-full flex items-center justify-center border border-primary/20">
+                    <ShieldCheck className="w-8 h-8 text-primary animate-pulse" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-xl font-semibold text-white tracking-tight">
+                    Creating profile
+                  </h2>
+                  <p className="text-white/40 text-xs">Publishing your EliteCompanions profile</p>
+                </div>
+                <div className="px-4">
+                  <FancyProgress
+                    value={progress}
+                    statusText="Finalizing..."
+                    isComplete={false}
+                    noShadow
+                  />
+                </div>
+              </motion.div>
+            ) : progress === 100 ? (
+              <motion.div
+                key="complete"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="space-y-6 text-center py-4"
+              >
+                <div className="w-16 h-16 mx-auto bg-green-500/5 rounded-full flex items-center justify-center border border-green-500/20">
+                  <CheckCircle2 className="w-8 h-8 text-green-500" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-xl font-semibold text-white">Ready!</h2>
+                  <p className="text-white/40 text-xs">Your escort profile is live on the platform.</p>
+                </div>
+                <div className="px-4">
+                  <FancyProgress value={100} isComplete={true} statusText="Success" noShadow />
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="choice"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                className="space-y-7"
+              >
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Select plan</h2>
+                    <p className="text-white/45 text-sm">
+                      Each live profile has its own monthly subscription paid from your crypto wallet.
+                    </p>
+                  </div>
+
+                  {error && (
+                    <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 space-y-3">
+                      <p className="text-red-400 text-sm font-medium leading-relaxed">{error}</p>
+                      {isInsufficientFunds && (
+                        <Link
+                          to="/wallet"
+                          className="flex items-center justify-center gap-2 w-full py-2.5 bg-green-600/60 hover:bg-green-600/80 text-white rounded-lg transition-all font-bold text-sm"
+                        >
+                          <Wallet className="w-4 h-4" />
+                          Fund Wallet with Crypto
+                        </Link>
+                      )}
+                    </div>
+                  )}
+
+                  {!error && (
+                    <p className="text-xs text-amber-300/85 font-medium leading-relaxed text-left">
+                      Test profiles show a polite &ldquo;Unverified Test Profile&rdquo; warning banner on EliteCompanions. Upgrade to Live anytime to verify and remove the test notice.
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid gap-3">
+                  <button
+                    type="button"
+                    onClick={onCreateTest}
+                    className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-all text-left group cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center border border-white/10 group-hover:scale-110 transition-transform">
+                      <TestTube className="w-5 h-5 text-white/55" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-white/90 font-medium">Test Profile</h3>
+                        <span className="text-xs font-semibold text-white/50">Free</span>
+                      </div>
+                      <p className="text-white/40 text-xs">
+                        Shows unverified test warning on EliteCompanions
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onCreateLive}
+                    className="flex items-center gap-4 p-4 rounded-2xl bg-primary/5 border border-primary/15 hover:bg-primary/10 transition-all text-left group relative cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20 group-hover:scale-110 transition-transform">
+                      <CreditCard className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-primary font-semibold">Live Profile</h3>
+                        <span className="text-xs font-mono font-bold text-primary">
+                          ${price.toFixed(2)}/mo
+                        </span>
+                      </div>
+                      <p className="text-primary/65 text-xs">
+                        No test warning • Verified badge allowed • 30-day cycle
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                <div className="pt-2 text-center space-y-4">
+                  <div className="flex items-center justify-between px-1 text-xs text-white/45">
+                    <span>Crypto wallet balance</span>
+                    <span className="font-mono text-white/80 font-medium">
+                      ${walletBalance.toFixed(2)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenChange(false)}
+                    className="w-full py-3 rounded-xl border border-white/5 bg-white/2 text-white/40 hover:text-white/80 hover:bg-white/5 font-medium transition-all active:scale-95 text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface EscortBillingDialogProps {
+  mode: "upgrade" | "renew";
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  isSubmitting: boolean;
+  price: number;
+  walletBalance: number;
+  profileEmail?: string;
+  error?: string | null;
+}
+
+export function EscortBillingDialog({
+  mode,
+  open,
+  onOpenChange,
+  onConfirm,
+  isSubmitting,
+  price,
+  walletBalance,
+  profileEmail,
+  error,
+}: EscortBillingDialogProps) {
+  const insufficient = walletBalance < price;
+  const isRenew = mode === "renew";
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!isSubmitting) onOpenChange(next);
+      }}
+    >
+      <DialogContent
+        className="max-w-md p-0 overflow-hidden bg-transparent border-none shadow-none"
+        showCloseButton={false}
+        noShadow
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 10 }}
+          className="bg-[#0a0a0a]/90 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-8 relative overflow-hidden space-y-6"
+        >
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-white tracking-tight">
+              {isRenew ? "Renew Monthly Subscription" : "Activate Live Profile"}
+            </h2>
+            <p className="text-white/45 text-sm">
+              {isRenew
+                ? "Add 30 more days of live visibility with no unverified test warning."
+                : "Remove the unverified test warning from EliteCompanions for 30 days."}
+            </p>
+            {profileEmail && (
+              <p className="text-xs font-mono text-primary pt-1">{profileEmail}</p>
+            )}
+          </div>
+
+          <div className="p-4 rounded-2xl bg-primary/5 border border-primary/20 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-white">
+                {isRenew ? "Monthly Renewal (30 days)" : "Monthly Live Plan (30 days)"}
+              </span>
+              <span className="font-mono text-base font-bold text-primary">
+                ${price.toFixed(2)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-xs text-white/45 border-t border-white/10 pt-2">
+              <span>Crypto Wallet Balance</span>
+              <span className="font-mono text-white/80 font-medium">
+                ${walletBalance.toFixed(2)}
+              </span>
+            </div>
+          </div>
+
+          {(error || insufficient) && (
+            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 space-y-3">
+              <p className="text-red-400 text-sm font-medium leading-relaxed">
+                {error || `Insufficient wallet balance. Required: $${price.toFixed(2)}.`}
+              </p>
+              <Link
+                to="/wallet"
+                className="flex items-center justify-center gap-2 w-full py-2.5 bg-green-600/60 hover:bg-green-600/80 text-white rounded-lg transition-all font-bold text-sm"
+              >
+                <Wallet className="w-4 h-4" />
+                Fund Wallet with Crypto
+              </Link>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={isSubmitting || insufficient}
+              onClick={onConfirm}
+              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {isRenew ? <RefreshCw className="w-4 h-4" /> : <BadgeCheck className="w-4 h-4" />}
+              {isSubmitting
+                ? "Processing..."
+                : isRenew
+                  ? `Pay $${price.toFixed(2)} & Renew 30 Days`
+                  : `Pay $${price.toFixed(2)} & Go Live`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-xl border border-white/5 bg-white/2 text-white/40 hover:text-white/80 hover:bg-white/5 font-medium transition-all active:scale-95 text-xs cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </motion.div>
+      </DialogContent>
+    </Dialog>
+  );
+}

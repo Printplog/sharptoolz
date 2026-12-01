@@ -4,6 +4,7 @@ import { getCountries, getTemplates, getTools } from "@/api/apiEndpoints";
 import { Input } from "@/components/ui/input";
 import ToolGridSkeleton from "../../ToolGridSkeleton";
 import DashboardToolCard from "./DashboardToolCard";
+import EscortToolCard from "./EscortToolCard";
 import FernwayToolCard from "./FernwayToolCard";
 import type { Template, Tool } from "@/types";
 import { Search, Loader2, X, Globe2 } from "lucide-react";
@@ -130,7 +131,28 @@ export default function ToolsList({ hot }: Props) {
     return haystack.includes(activeSearch.trim().toLowerCase());
   }, [hot, isFernwayEnabled, selectedCountry, selectedTool, toolCategories, activeSearch, fernwayTool]);
 
-  const displayedTotalCount = totalCount + (showFernwaySection ? 1 : 0);
+  const escortTool = useMemo(
+    () => toolCategories?.find((t) => t.slug === "escort"),
+    [toolCategories],
+  );
+  const isEscortEnabled = escortTool ? escortTool.is_active !== false : true;
+
+  const showEscortSection = useMemo(() => {
+    if (hot || !isEscortEnabled) return false;
+    if (selectedCountry !== "all") return false;
+    const selectedCategory = toolCategories?.find((t) => t.id === selectedTool);
+    const categoryMatches =
+      selectedTool === "all" ||
+      selectedCategory?.slug === "escort" ||
+      selectedCategory?.name.toLowerCase().includes("companion") ||
+      selectedCategory?.name.toLowerCase().includes("escort");
+    if (!categoryMatches) return false;
+    if (!activeSearch) return true;
+    const haystack = `${escortTool?.name || "elitecompanions profiles"} ${escortTool?.description || ""} escort companion dating profile`.toLowerCase();
+    return haystack.includes(activeSearch.trim().toLowerCase());
+  }, [hot, isEscortEnabled, selectedCountry, selectedTool, toolCategories, activeSearch, escortTool]);
+
+  const displayedTotalCount = totalCount + (showFernwaySection ? 1 : 0) + (showEscortSection ? 1 : 0);
 
   // Group templates by category for the regular view
   const groupedTools = useMemo(() => {
@@ -250,14 +272,15 @@ export default function ToolsList({ hot }: Props) {
           {hot && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
               {isFernwayEnabled && <FernwayToolCard delay={0} tool={fernwayTool} />}
+              {isEscortEnabled && <EscortToolCard delay={0.04} tool={escortTool} />}
               {templates.map((template, idx) => (
-                <DashboardToolCard key={template.id} template={template} delay={(idx + 1) * 0.05} />
+                <DashboardToolCard key={template.id} template={template} delay={(idx + 2) * 0.05} />
               ))}
             </div>
           )}
 
           {/* Regular Tools View (Grouped by Category) */}
-          {!hot && (showFernwaySection || Object.keys(groupedTools).length > 0) && (
+          {!hot && (showFernwaySection || showEscortSection || Object.keys(groupedTools).length > 0) && (
             <div className="space-y-16">
               {showFernwaySection && (
                 <div className="space-y-8">
@@ -276,6 +299,28 @@ export default function ToolsList({ hot }: Props) {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                     <FernwayToolCard delay={0} tool={fernwayTool} />
+                  </div>
+                </div>
+              )}
+              {showEscortSection && (
+                <div className="space-y-8">
+                  <div className="relative pb-4">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-4">
+                        <div className="h-10 w-1 bg-gradient-to-b from-primary via-primary/80 to-primary/60 rounded-full"></div>
+                        <h2 className="text-2xl font-bold text-white tracking-tight">
+                          {escortTool?.name || "Escort Website"}
+                        </h2>
+                      </div>
+                      <p className="text-sm text-white/40 ml-5 italic font-medium leading-relaxed max-w-[800px]">
+                        {escortTool?.description ||
+                          "Create and control live escort profiles on EliteCompanions with photos, reviews, visibility controls, and visitor chat."}
+                      </p>
+                    </div>
+                    <div className="mt-3 h-[1px] w-full bg-gradient-to-r from-transparent via-white/30 to-transparent"></div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <EscortToolCard delay={0} tool={escortTool} />
                   </div>
                 </div>
               )}
@@ -310,7 +355,7 @@ export default function ToolsList({ hot }: Props) {
           )}
 
           {/* Empty State */}
-          {templates.length === 0 && !showFernwaySection && (
+          {templates.length === 0 && !showFernwaySection && !showEscortSection && (
             <div className="text-center py-20 border border-white/5 rounded-xl bg-white/[0.02] backdrop-blur-sm">
               <p className="text-white/40 italic font-medium">No tools found matching your criteria.</p>
             </div>

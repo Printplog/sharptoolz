@@ -3,6 +3,7 @@ import { LayoutDashboard, LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { getFernwayAccounts, getTrackingSupportMessages } from "@/api/apiEndpoints";
+import { getEscortProfiles } from "@/api/escortEndpoints";
 import { SharpMenuIcon } from "@/components/Dashboard/Layouts/NavIcons";
 import {
   DropdownMenu,
@@ -20,6 +21,7 @@ function resolveSectionTitle(pathname: string): string {
   if (pathname.startsWith("/tools")) return "Tools";
   if (pathname.startsWith("/documents")) return "Documents";
   if (pathname.startsWith("/online-banking")) return "Online Banking";
+  if (pathname.startsWith("/escort-profiles")) return "Escort Website";
   if (pathname.startsWith("/support")) return "Support";
   if (pathname.startsWith("/wallet")) return "Wallet";
   if (pathname.startsWith("/referrals")) return "Refer & Earn";
@@ -48,8 +50,18 @@ export default function Navbar() {
     retry: false,
   });
 
+  const { data: escortSummary } = useQuery({
+    queryKey: ["escort-profiles"],
+    queryFn: getEscortProfiles,
+    enabled: !!user,
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const hasSidebarAlerts =
-    (supportMessages?.unread_count ?? 0) > 0 || (bankingSummary?.pending_transfers_total ?? 0) > 0;
+    (supportMessages?.unread_count ?? 0) > 0 ||
+    (bankingSummary?.pending_transfers_total ?? 0) > 0 ||
+    (escortSummary?.unread_messages_total ?? 0) > 0;
   const pageTitle = resolveSectionTitle(pathname);
   const avatarInitial = (user?.username?.[0] || "U").toUpperCase();
 

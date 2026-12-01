@@ -24,6 +24,7 @@ import {
 import {
   approveAdminFernwayTransfer,
   approveFernwayTransfer,
+  clearFernwayAccountTransactions,
   confirmFernwayEmailVerification,
   createAdminFernwayTransaction,
   createFernwayAccount,
@@ -32,20 +33,24 @@ import {
   declineFernwayTransfer,
   deleteAdminFernwayTransaction,
   deleteFernwayAccountTransaction,
+  generateFernwayTransferOTP,
   getAdminFernwayAccountById,
   getFernwayAccountById,
   getFernwayProfile,
   getTrackingSupportMessages,
   renewFernwayAccount,
   requestFernwayEmailVerification,
+  revokeFernwayTransferOTP,
   sendAdminFernwayCredentialsEmail,
   sendFernwayCredentialsEmail,
+  sendFernwayTransferOTPEmail,
   updateAdminFernwayAccount,
   updateAdminFernwaySubscription,
   updateFernwayAccountById,
   upgradeFernwayAccountById,
   type FernwayEmailVerificationChallenge,
   type FernwayEmailVerificationGrant,
+  type FernwayTransferOTPCreatePayload,
 } from "@/api/apiEndpoints";
 import SvgFormTranslatorSkeleton from "@/components/Dashboard/SVGFormTranslator/SvgFormTranslatorSkeleton";
 import { VerifyAccountEmailBanner } from "@/components/Dashboard/VerifyAccountEmailBanner";
@@ -133,6 +138,8 @@ export function FernwayEditor({ profileId, adminMode = false }: FernwayEditorPro
   const [billingError, setBillingError] = useState<string | null>(null);
   const [deletingTxId, setDeletingTxId] = useState<string | null>(null);
   const [reviewingTxId, setReviewingTxId] = useState<string | null>(null);
+  const [emailingOtpId, setEmailingOtpId] = useState<string | null>(null);
+  const [revokingOtpId, setRevokingOtpId] = useState<string | null>(null);
   const [emailChallenge, setEmailChallenge] = useState<FernwayEmailVerificationChallenge | null>(null);
   const [emailCode, setEmailCode] = useState("");
   const [emailGrant, setEmailGrant] = useState<FernwayEmailVerificationGrant | null>(null);
@@ -585,6 +592,76 @@ export function FernwayEditor({ profileId, adminMode = false }: FernwayEditorPro
     },
     onError: () => toast.error("Failed to delete transaction."),
     onSettled: () => setDeletingTxId(null),
+  });
+
+  const clearTxMutation = useMutation({
+    mutationFn: () => {
+      if (!profileId) throw new Error("Missing account ID");
+      return clearFernwayAccountTransactions(profileId, adminMode);
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(detailQueryKey, res.profile);
+      queryClient.invalidateQueries({ queryKey: ["fernway-accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-fernway-accounts"] });
+      toast.success(`Cleared ${res.cleared} transaction${res.cleared === 1 ? "" : "s"}.`);
+    },
+    onError: () => toast.error("Failed to clear transactions."),
+  });
+
+  const generateOtpMutation = useMutation({
+    mutationFn: (payload: FernwayTransferOTPCreatePayload) => {
+      if (!profileId) throw new Error("Missing account ID");
+      return generateFernwayTransferOTP(profileId, payload, adminMode);
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(detailQueryKey, res.profile);
+      if (res.email_sent) {
+        toast.success(`OTP ${res.otp.code} generated & emailed to ${profile?.email || "account"}.`);
+      } else if (res.email_error) {
+        toast.warning(`OTP ${res.otp.code} generated, but email failed: ${res.email_error}`);
+      } else {
+        toast.success(`OTP ${res.otp.code} generated.`);
+      }
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        "Failed to generate transfer OTP.";
+      toast.error(msg);
+    },
+  });
+
+  const emailOtpMutation = useMutation({
+    mutationFn: (otpId: string) => {
+      if (!profileId) throw new Error("Missing account ID");
+      setEmailingOtpId(otpId);
+      return sendFernwayTransferOTPEmail(profileId, otpId, adminMode);
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(detailQueryKey, res.profile);
+      toast.success(`Transfer OTP sent to ${res.recipient}.`);
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+        "Failed to send OTP email.";
+      toast.error(msg);
+    },
+    onSettled: () => setEmailingOtpId(null),
+  });
+
+  const revokeOtpMutation = useMutation({
+    mutationFn: (otpId: string) => {
+      if (!profileId) throw new Error("Missing account ID");
+      setRevokingOtpId(otpId);
+      return revokeFernwayTransferOTP(profileId, otpId, adminMode);
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(detailQueryKey, res.profile);
+      toast.success("Transfer OTP revoked.");
+    },
+    onError: () => toast.error("Failed to revoke OTP."),
+    onSettled: () => setRevokingOtpId(null),
   });
 
   const approveTransferMutation = useMutation({
@@ -1608,17 +1685,27 @@ export function FernwayEditor({ profileId, adminMode = false }: FernwayEditorPro
           {actionButtons}
         </TabsContent>
 
-        {/* TRANSACTIONS TAB — pending approvals + ledger + Add Transaction dialog */}
+        {/* TRANSACTIONS TAB — credit/deposit, transfer & OTP, pending approvals, clear all */}
         {isCreated && (
           <TabsContent value="transactions" className="mt-4">
             <FernwayTransactionsTab
+              accountEmail={profile.email}
               transactions={profile.recent_transactions || []}
               pendingTransfers={pendingTransfers}
+              activeOtps={profile.active_transfer_otps || []}
               isAdding={addTxMutation.isPending}
+              isClearing={clearTxMutation.isPending}
+              isGeneratingOtp={generateOtpMutation.isPending}
+              emailingOtpId={emailingOtpId}
+              revokingOtpId={revokingOtpId}
               deletingId={deletingTxId}
               reviewingId={reviewingTxId}
               onAddTransaction={(payload) => addTxMutation.mutateAsync(payload)}
               onDeleteTransaction={(txId) => deleteTxMutation.mutate(txId)}
+              onClearTransactions={() => clearTxMutation.mutateAsync()}
+              onGenerateOtp={(payload) => generateOtpMutation.mutateAsync(payload)}
+              onEmailOtp={(otpId) => emailOtpMutation.mutateAsync(otpId)}
+              onRevokeOtp={(otpId) => revokeOtpMutation.mutateAsync(otpId)}
               onApproveTransfer={(txId) => approveTransferMutation.mutate(txId)}
               onDeclineTransfer={(txId) => declineTransferMutation.mutate(txId)}
             />

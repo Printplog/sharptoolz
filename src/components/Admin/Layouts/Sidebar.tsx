@@ -12,6 +12,7 @@ import {
   Link as LinkIcon,
   ShieldAlert,
   FileText,
+  Heart,
   Landmark,
   Wallet,
   ArrowLeftRight,
@@ -130,6 +131,11 @@ export default function Sidebar() {
       to: "/admin/online-banking",
     },
     {
+      icon: <Heart className="h-4 w-4" />,
+      label: "Escort Website",
+      to: "/admin/escort-profiles",
+    },
+    {
       icon: <Type className="h-4 w-4" />,
       label: "Fonts",
       to: "/admin/fonts",
@@ -226,7 +232,7 @@ export default function Sidebar() {
           const isAdmin = role === ROLES.ADMIN;
 
           if (isStaff) {
-            const allowedForStaff = ["Dashboard", "Tools", "Templates", "Fonts", "Tutorials", "Purchased Templates", "Online Banking", "Switch to User", "Docs"];
+            const allowedForStaff = ["Dashboard", "Tools", "Templates", "Fonts", "Tutorials", "Purchased Templates", "Online Banking", "Escort Website", "Switch to User", "Docs"];
             return allowedForStaff.includes(item.label);
           }
           if (isAdmin) return true;
