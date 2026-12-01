@@ -79,6 +79,8 @@ export default function AdminTools() {
       queryClient.invalidateQueries({ queryKey: ["adminTutorials"] });
       queryClient.invalidateQueries({ queryKey: ["fernway-accounts"] });
       queryClient.invalidateQueries({ queryKey: ["fernway-new-defaults"] });
+      queryClient.invalidateQueries({ queryKey: ["escort-profiles"] });
+      queryClient.invalidateQueries({ queryKey: ["escort-new-defaults"] });
       setDialogOpen(false);
       setEditingTool(null);
     },

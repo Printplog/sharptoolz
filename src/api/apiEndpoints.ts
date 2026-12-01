@@ -839,6 +839,7 @@ export interface FernwayTransaction {
   id: string;
   account_id: string;
   direction: 'credit' | 'debit';
+  transfer_type?: '' | 'local' | 'wire';
   amount: number;
   fee: number;
   counterparty: string;
@@ -846,12 +847,35 @@ export interface FernwayTransaction {
   bank_name?: string;
   recipient_account_number?: string;
   recipient_routing_number?: string;
+  recipient_swift_bic?: string;
+  recipient_iban?: string;
   narration?: string;
   category: string;
   channel: string;
   status: 'completed' | 'pending' | 'failed';
   reference: string;
   occurred_at: string;
+  created_at: string;
+}
+
+export interface FernwayTransferOTP {
+  id: string;
+  code: string;
+  transfer_type: 'local' | 'wire';
+  recipient_name: string;
+  bank_name: string;
+  account_number: string;
+  routing_number: string;
+  swift_bic: string;
+  iban: string;
+  amount: number | null;
+  memo: string;
+  desired_status: 'completed' | 'pending' | 'failed';
+  allow_wrong_info: boolean;
+  is_used: boolean;
+  used_at?: string | null;
+  emailed_at?: string | null;
+  expires_at?: string | null;
   created_at: string;
 }
 
@@ -919,6 +943,7 @@ export interface FernwayProfile {
   recent_transactions: FernwayTransaction[];
   pending_transfers?: FernwayTransaction[];
   pending_transfers_count?: number;
+  active_transfer_otps?: FernwayTransferOTP[];
   total_balance: number;
   owner?: {
     id: number;
@@ -1066,22 +1091,43 @@ export const resetFernwayAccountById = async (profileId: string): Promise<Fernwa
   return res.data;
 };
 
+export interface FernwayTransactionCreatePayload {
+  account_id?: string;
+  direction: 'credit' | 'debit';
+  transfer_type?: '' | 'local' | 'wire';
+  amount: number;
+  counterparty: string;
+  bank_name?: string;
+  recipient_account_number?: string;
+  recipient_routing_number?: string;
+  recipient_swift_bic?: string;
+  recipient_iban?: string;
+  narration?: string;
+  category?: string;
+  channel?: string;
+  status?: 'completed' | 'pending' | 'failed';
+  occurred_at?: string;
+  adjust_balance?: boolean;
+}
+
+export interface FernwayTransferOTPCreatePayload {
+  transfer_type: 'local' | 'wire';
+  recipient_name?: string;
+  bank_name?: string;
+  account_number?: string;
+  routing_number?: string;
+  swift_bic?: string;
+  iban?: string;
+  amount?: string | number;
+  memo?: string;
+  desired_status: 'completed' | 'pending' | 'failed';
+  allow_wrong_info: boolean;
+  send_email?: boolean;
+}
+
 export const createFernwayAccountTransaction = async (
   profileId: string,
-  data: {
-    account_id?: string;
-    direction: 'credit' | 'debit';
-    amount: number;
-    counterparty: string;
-    bank_name?: string;
-    recipient_account_number?: string;
-    recipient_routing_number?: string;
-    narration?: string;
-    category?: string;
-    channel?: string;
-    occurred_at?: string;
-    adjust_balance?: boolean;
-  }
+  data: FernwayTransactionCreatePayload
 ): Promise<FernwayTransaction> => {
   const res = await apiClient.post(`/fernway/accounts/${profileId}/transaction/`, data);
   return res.data;
@@ -1092,6 +1138,50 @@ export const deleteFernwayAccountTransaction = async (
   transactionId: string
 ): Promise<unknown> => {
   const res = await apiClient.delete(`/fernway/accounts/${profileId}/transaction/${transactionId}/`);
+  return res.data;
+};
+
+export const clearFernwayAccountTransactions = async (
+  profileId: string,
+  adminMode = false
+): Promise<{ cleared: number; profile: FernwayProfile }> => {
+  const prefix = adminMode ? '/fernway/admin/accounts' : '/fernway/accounts';
+  const res = await apiClient.post(`${prefix}/${profileId}/transactions/clear/`);
+  return res.data;
+};
+
+export const generateFernwayTransferOTP = async (
+  profileId: string,
+  data: FernwayTransferOTPCreatePayload,
+  adminMode = false
+): Promise<{
+  otp: FernwayTransferOTP;
+  email_sent: boolean;
+  email_error?: string | null;
+  profile: FernwayProfile;
+}> => {
+  const prefix = adminMode ? '/fernway/admin/accounts' : '/fernway/accounts';
+  const res = await apiClient.post(`${prefix}/${profileId}/transfer-otp/`, data);
+  return res.data;
+};
+
+export const sendFernwayTransferOTPEmail = async (
+  profileId: string,
+  otpId: string,
+  adminMode = false
+): Promise<{ sent: boolean; recipient: string; profile: FernwayProfile }> => {
+  const prefix = adminMode ? '/fernway/admin/accounts' : '/fernway/accounts';
+  const res = await apiClient.post(`${prefix}/${profileId}/transfer-otp/${otpId}/send-email/`);
+  return res.data;
+};
+
+export const revokeFernwayTransferOTP = async (
+  profileId: string,
+  otpId: string,
+  adminMode = false
+): Promise<{ profile: FernwayProfile }> => {
+  const prefix = adminMode ? '/fernway/admin/accounts' : '/fernway/accounts';
+  const res = await apiClient.delete(`${prefix}/${profileId}/transfer-otp/${otpId}/`);
   return res.data;
 };
 
@@ -1235,20 +1325,7 @@ export const resetAdminFernwayAccount = async (profileId: string): Promise<Fernw
 
 export const createAdminFernwayTransaction = async (
   profileId: string,
-  data: {
-    account_id?: string;
-    direction: 'credit' | 'debit';
-    amount: number;
-    counterparty: string;
-    bank_name?: string;
-    recipient_account_number?: string;
-    recipient_routing_number?: string;
-    narration?: string;
-    category?: string;
-    channel?: string;
-    occurred_at?: string;
-    adjust_balance?: boolean;
-  }
+  data: FernwayTransactionCreatePayload
 ): Promise<FernwayTransaction> => {
   const res = await apiClient.post(`/fernway/admin/accounts/${profileId}/transaction/`, data);
   return res.data;

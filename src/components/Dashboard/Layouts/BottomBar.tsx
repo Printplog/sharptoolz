@@ -3,6 +3,7 @@ import { FileText, Hammer, Home, MessagesSquare } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { getFernwayAccounts, getTrackingSupportMessages } from "@/api/apiEndpoints";
+import { getEscortProfiles } from "@/api/escortEndpoints";
 import { getReferralStats } from "@/api/referralEndpoints";
 import { BentoMenuIcon } from "@/components/Dashboard/Layouts/NavIcons";
 import { REFERRALS_VISIBLE } from "@/lib/constants/features";
@@ -13,6 +14,7 @@ import { useSidebarStore } from "@/store/sidebarStore";
 const DRAWER_ONLY_PREFIXES = [
   "/sharp-guy",
   "/online-banking",
+  "/escort-profiles",
   "/wallet",
   "/referrals",
   "/settings",
@@ -45,10 +47,19 @@ export default function BottomBar() {
     retry: false,
   });
 
+  const { data: escortSummary } = useQuery({
+    queryKey: ["escort-profiles"],
+    queryFn: getEscortProfiles,
+    enabled: !!user,
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const unreadSupport = supportMessages?.unread_count ?? 0;
   const pendingBanking = bankingSummary?.pending_transfers_total ?? 0;
+  const unreadEscort = escortSummary?.unread_messages_total ?? 0;
   const pendingReferrals = REFERRALS_VISIBLE ? (refStats?.pending_referrals ?? 0) : 0;
-  const moreAlerts = pendingBanking + pendingReferrals;
+  const moreAlerts = pendingBanking + unreadEscort + pendingReferrals;
 
   const isDrawerRouteActive = DRAWER_ONLY_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const isMenuActive = isOpen || isDrawerRouteActive;

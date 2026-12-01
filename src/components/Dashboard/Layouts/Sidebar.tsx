@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Hammer,
   FileText,
+  Heart,
   Landmark,
   Settings,
   Wallet,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { getFernwayAccounts, getSiteSettings, getTrackingSupportMessages } from "@/api/apiEndpoints";
+import { getEscortProfiles } from "@/api/escortEndpoints";
 import { getReferralStats } from "@/api/referralEndpoints";
 import Logo from "@/components/Logo";
 import { useSupportRealtime } from "@/hooks/useSupportRealtime";
@@ -73,6 +75,14 @@ export default function Sidebar() {
   const { data: bankingSummary } = useQuery({
     queryKey: ["fernway-accounts"],
     queryFn: getFernwayAccounts,
+    enabled: !!user,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const { data: escortSummary } = useQuery({
+    queryKey: ["escort-profiles"],
+    queryFn: getEscortProfiles,
     enabled: !!user,
     staleTime: 30_000,
     retry: false,
@@ -159,6 +169,13 @@ export default function Sidebar() {
           to: "/online-banking",
           badge: bankingSummary?.pending_transfers_total ?? 0,
           badgeTone: "amber",
+        },
+        {
+          icon: <Heart className="size-4" />,
+          label: "Escort Website",
+          to: "/escort-profiles",
+          badge: escortSummary?.unread_messages_total ?? 0,
+          badgeTone: "primary",
         },
         {
           icon: <MessagesSquare className="size-4" />,
