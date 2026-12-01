@@ -192,7 +192,13 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
   }, [profile]);
 
   const setField = <K extends keyof EscortFormState>(key: K, value: EscortFormState[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === "availability" && value === "not_available") {
+        next.is_available_now = false;
+      }
+      return next;
+    });
   };
 
   const toggleInArray = (key: "services" | "available_days" | "tags", value: string) => {
@@ -269,14 +275,17 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
 
   const createMutation = useMutation({
     mutationFn: async ({ isTest }: { isTest: boolean }) => {
-      const created = await createEscortProfile({
-        test: isTest,
-        send_credentials_email: false,
-        ...buildPayload(),
-      });
+      const created = await createEscortProfile(
+        {
+          test: isTest,
+          send_credentials_email: false,
+          ...buildPayload(),
+        },
+        adminMode,
+      );
       if (queuedPhotos.length > 0) {
         for (const item of queuedPhotos) {
-          await uploadEscortPhoto(created.id, item.file, false);
+          await uploadEscortPhoto(created.id, item.file, adminMode);
         }
       }
       if (queuedReviews.length > 0) {
@@ -290,27 +299,35 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
               verified: rev.verified,
               days_ago: rev.days_ago,
             },
-            false,
+            adminMode,
           );
         }
       }
       if (queuedPhotos.length > 0 || queuedReviews.length > 0) {
-        return await getEscortProfileById(created.id, false);
+        return await getEscortProfileById(created.id, adminMode);
       }
       return created;
     },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ["escort-profiles"] });
-      queryClient.setQueryData(["escort-profile", String(created.id)], created);
+      if (adminMode) {
+        void queryClient.invalidateQueries({ queryKey: ["admin-escort-profiles"] });
+      }
+      queryClient.setQueryData(
+        adminMode ? ["admin-escort-profile", String(created.id)] : ["escort-profile", String(created.id)],
+        created,
+      );
       setCreationError(null);
       toast.success(
-        created.is_test_profile
-          ? "Test escort profile created. Shows unverified test warning until upgraded to Live."
-          : "Live escort profile activated!",
+        adminMode
+          ? "Showcase profile created!"
+          : created.is_test_profile
+            ? "Test escort profile created. Shows unverified test warning until upgraded to Live."
+            : "Live escort profile activated!",
       );
       setTimeout(() => {
         setShowCreateModal(false);
-        navigate(`/escort-profiles/${created.id}`);
+        navigate(adminMode ? `/admin/escort-profiles/${created.id}` : `/escort-profiles/${created.id}`);
       }, 400);
     },
     onError: (err: unknown) => {
@@ -669,12 +686,23 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
         </>
       ) : (
         <PremiumButton
-          text="Create Profile"
-          icon={Sparkles}
+          text={
+            createMutation.isPending && adminMode
+              ? "Creating Showcase Profile..."
+              : adminMode
+                ? "Create Showcase Profile"
+                : "Create Profile"
+          }
+          icon={createMutation.isPending && adminMode ? Loader2 : Sparkles}
+          disabled={adminMode && createMutation.isPending}
           onClick={() => {
             if (!validateForm()) return;
             setCreationError(null);
-            setShowCreateModal(true);
+            if (adminMode) {
+              createMutation.mutate({ isTest: false });
+            } else {
+              setShowCreateModal(true);
+            }
           }}
           noShadow
           className="text-xs w-full lg:w-auto"
@@ -708,7 +736,7 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
                 <Shield className="size-3.5" />
                 Admin Management
               </span>
-              {profile.owner && (
+              {profile.owner ? (
                 <>
                   <span className="text-white/30">•</span>
                   <span className="text-white/70">
@@ -719,6 +747,13 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
                     >
                       {profile.owner.username} ({profile.owner.email})
                     </Link>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-white/30">•</span>
+                  <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] text-white/80">
+                    Showcase / Admin Dummy Profile
                   </span>
                 </>
               )}

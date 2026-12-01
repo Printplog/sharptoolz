@@ -45,7 +45,7 @@ export interface ManagedEscortProfile {
   hourly_rate: number | null;
   services: string[];
   available_days: string[];
-  availability: 'available_now' | 'evenings' | 'weekends' | 'by_appointment';
+  availability: 'available_now' | 'evenings' | 'weekends' | 'by_appointment' | 'not_available';
   availability_note: string;
   is_available_now: boolean;
   is_verified: boolean;
@@ -120,6 +120,7 @@ export interface EscortAdminProfilesResponse {
   stats: {
     total_profiles: number;
     live_profiles: number;
+    showcase_profiles?: number;
     test_profiles: number;
     expired_profiles: number;
     hidden_profiles: number;
@@ -188,8 +189,9 @@ export const getEscortProfileById = async (
 
 export const createEscortProfile = async (
   data: Record<string, unknown>,
+  adminMode = false,
 ): Promise<ManagedEscortProfile> => {
-  const res = await apiClient.post('/escort/manage/profiles/', data);
+  const res = await apiClient.post(`${scopePrefix(adminMode)}/profiles/`, data);
   return res.data;
 };
 
@@ -396,7 +398,7 @@ export const updateAdminEscortSettings = async (
 
 export const getAdminEscortProfiles = async (params?: {
   search?: string;
-  status?: 'all' | 'active' | 'test' | 'expired' | 'hidden' | 'unread';
+  status?: 'all' | 'active' | 'showcase' | 'user_owned' | 'not_available' | 'test' | 'expired' | 'hidden' | 'unread';
 }): Promise<EscortAdminProfilesResponse> => {
   const res = await apiClient.get('/escort/admin/profiles/', { params });
   return res.data;

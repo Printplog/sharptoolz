@@ -13,6 +13,7 @@ import {
   Heart,
   Loader,
   MessageCircle,
+  Plus,
   RefreshCw,
   Settings2,
   Trash2,
@@ -45,7 +46,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-type StatusFilter = "all" | "active" | "test" | "expired" | "hidden" | "unread";
+type StatusFilter =
+  | "all"
+  | "active"
+  | "showcase"
+  | "user_owned"
+  | "not_available"
+  | "test"
+  | "expired"
+  | "hidden"
+  | "unread";
 
 function formatShortDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -246,8 +256,13 @@ export default function AdminEscortProfilesPage() {
                     <Copy className="size-3" />
                   </button>
                 </div>
-                <p className="text-[11px] text-white/40 mt-0.5">
-                  {p.city || "No city"} · {p.hourly_rate ? `$${p.hourly_rate}/hr` : "No rate"}
+                <p className="text-[11px] text-white/40 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span>{p.city || "No city"} · {p.hourly_rate ? `$${p.hourly_rate}/hr` : "No rate"}</span>
+                  {p.availability === "not_available" && (
+                    <span className="rounded px-1.5 py-0.2 bg-amber-500/10 text-amber-300 border border-amber-400/25 text-[10px] font-medium">
+                      Not Available
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -259,7 +274,13 @@ export default function AdminEscortProfilesPage() {
         header: "SharpToolz Owner",
         cell: ({ row }) => {
           const owner = row.original.owner;
-          if (!owner) return <span className="text-white/25 text-sm italic">—</span>;
+          if (!owner) {
+            return (
+              <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white/75">
+                Showcase (Admin)
+              </span>
+            );
+          }
           return (
             <Link to={`/admin/users/${owner.id}`} className="inline-flex items-center gap-2 group">
               <div className="h-7 w-7 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-white/50 group-hover:text-primary transition-colors">
@@ -457,6 +478,9 @@ export default function AdminEscortProfilesPage() {
         onChange: (value: string) => setStatusFilter(value as StatusFilter),
         options: [
           { label: "All profiles", value: "all" },
+          { label: "Showcase (Dummy)", value: "showcase" },
+          { label: "User Owned", value: "user_owned" },
+          { label: "Not Available", value: "not_available" },
           { label: "Live", value: "active" },
           { label: "Test Mode", value: "test" },
           { label: "Expired", value: "expired" },
@@ -487,6 +511,16 @@ export default function AdminEscortProfilesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            asChild
+            size="sm"
+            className="bg-primary text-black hover:bg-primary/90 font-semibold w-fit"
+          >
+            <Link to="/admin/escort-profiles/new">
+              <Plus className="size-3.5 mr-1.5" />
+              Add Showcase Profile
+            </Link>
+          </Button>
           <Button
             type="button"
             variant="outline"
