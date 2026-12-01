@@ -536,7 +536,7 @@ export default function AdminEscortProfilesPage() {
                 type="url"
                 value={siteUrlDraft}
                 onChange={(e) => setSiteUrlDraft(e.target.value)}
-                placeholder="https://elitecompanions.sharptoolz.com"
+                placeholder="https://escort.sharptoolz.com"
                 className="bg-white/5 border-white/15 text-white font-mono text-sm placeholder:text-white/30"
               />
               <p className="text-[11px] text-white/45">
