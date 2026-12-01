@@ -15,6 +15,7 @@ export type Path =
   | `/admin/documents`
   | `/admin/escort-profiles`
   | `/admin/escort-profiles/:id`
+  | `/admin/escort-profiles/new`
   | `/admin/fonts`
   | `/admin/fonts/FontUploadDialog`
   | `/admin/online-banking`
