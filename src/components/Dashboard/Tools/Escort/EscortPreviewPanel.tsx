@@ -22,6 +22,7 @@ function encodeBase64Url(obj: Record<string, unknown>): string {
 interface EscortPreviewPanelProps {
   form: EscortFormState;
   profileId?: number | null;
+  publicId?: string | null;
   isLive: boolean;
   isTestProfile: boolean;
   testNotice?: string | null;
@@ -35,6 +36,7 @@ interface EscortPreviewPanelProps {
 export function EscortPreviewPanel({
   form,
   profileId,
+  publicId,
   isLive,
   isTestProfile,
   testNotice,
@@ -45,7 +47,8 @@ export function EscortPreviewPanel({
   onCopyCredentials,
 }: EscortPreviewPanelProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const profilePath = profileId ? `/profiles/${profileId}` : "/profiles/preview";
+  const publicSlug = publicId || profileId;
+  const profilePath = publicSlug ? `/profiles/${publicSlug}` : "/profiles/preview";
   const routes = useMemo(
     () => [
       { key: "profile", path: profilePath, label: "Profile" },
@@ -69,6 +72,7 @@ export function EscortPreviewPanel({
     const parsedRate = Number.parseInt(form.hourly_rate || "", 10);
     return encodeBase64Url({
       profileId: profileId ?? null,
+      publicId: publicId ?? null,
       display_name: form.display_name.trim() || "Elena",
       age: Number.isFinite(parsedAge) ? parsedAge : 24,
       city: form.city.trim() || "New York, NY",
@@ -92,7 +96,7 @@ export function EscortPreviewPanel({
       review_count: reviewCount ?? 0,
       photos: photoUrls,
     });
-  }, [form, profileId, isLive, isTestProfile, testNotice, rating, reviewCount, photoUrls]);
+  }, [form, profileId, publicId, isLive, isTestProfile, testNotice, rating, reviewCount, photoUrls]);
 
   const [initialPayload, setInitialPayload] = useState(encodedPayload);
 
@@ -137,7 +141,7 @@ export function EscortPreviewPanel({
   };
 
   const loginUrl = `${baseUrl}/?auth=login`;
-  const publicProfileUrl = profileId ? `${baseUrl}/profiles/${profileId}` : null;
+  const publicProfileUrl = publicSlug ? `${baseUrl}/profiles/${publicSlug}` : null;
   const loggedInUrl =
     profileId && authToken
       ? `${baseUrl}/dashboard?token=${encodeURIComponent(authToken)}`

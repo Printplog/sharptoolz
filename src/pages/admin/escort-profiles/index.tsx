@@ -388,7 +388,7 @@ export default function AdminEscortProfilesPage() {
           const isDeleting = deletingId === p.id && deleteMutation.isPending;
           const loggedInUrl = p.auth_token
             ? `${escortBase}/dashboard?token=${encodeURIComponent(p.auth_token)}`
-            : `${escortBase}/profiles/${p.id}`;
+            : `${escortBase}/profiles/${p.public_id || p.id}`;
 
           return (
             <div className="flex items-center gap-1.5">
@@ -496,18 +496,13 @@ export default function AdminEscortProfilesPage() {
   return (
     <div className="dashboard-content space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="size-11 rounded-xl bg-primary/15 border border-primary/25 flex items-center justify-center shrink-0">
-            <Heart className="size-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-bold text-white tracking-tighter italic">
-              Escort <span className="text-primary">Website</span>
-            </h1>
-            <p className="text-sm text-white/45 mt-0.5">
-              Manage every SharpToolz user&apos;s EliteCompanions profiles, visibility toggles, subscriptions, and visitor chats.
-            </p>
-          </div>
+        <div>
+          <h1 className="text-3xl font-bold text-white tracking-tighter italic">
+            Escort <span className="text-primary">Website</span>
+          </h1>
+          <p className="text-sm text-white/45 mt-0.5">
+            Manage every SharpToolz user&apos;s EliteCompanions profiles, visibility toggles, subscriptions, and visitor chats.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

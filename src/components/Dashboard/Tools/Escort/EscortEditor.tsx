@@ -582,7 +582,8 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
     : queuedPhotos.map((q) => q.previewUrl);
 
   const loginUrl = `${escortHomeUrl}/?auth=login`;
-  const publicProfileUrl = numericProfileId ? `${escortHomeUrl}/profiles/${numericProfileId}` : null;
+  const publicProfileSlug = profile?.public_id || numericProfileId;
+  const publicProfileUrl = publicProfileSlug ? `${escortHomeUrl}/profiles/${publicProfileSlug}` : null;
   const loggedInUrl =
     isEditing && profile?.auth_token
       ? `${escortHomeUrl}/dashboard?token=${encodeURIComponent(profile.auth_token)}`
@@ -1475,6 +1476,7 @@ export function EscortEditor({ profileId, adminMode = false }: EscortEditorProps
           <EscortPreviewPanel
             form={form}
             profileId={numericProfileId}
+            publicId={profile?.public_id}
             isLive={isLive}
             isTestProfile={isTestProfile}
             testNotice={profile?.test_notice}
