@@ -3,7 +3,7 @@ import { getSiteSettings } from "@/api/apiEndpoints";
 import { resolveApiBaseUrl } from "@/api/resolveApiBaseUrl";
 import type { SiteSettings } from "@/types";
 
-const DEFAULT_PRODUCTION_ESCORT_URL = "https://elitecompanions.sharptoolz.com";
+const DEFAULT_PRODUCTION_ESCORT_URL = "https://escort.sharptoolz.com";
 
 function getFallbackEscortUrl(): string {
   const configured = (import.meta.env.VITE_ESCORT_APP_URL || "").trim().replace(/\/+$/, "");
