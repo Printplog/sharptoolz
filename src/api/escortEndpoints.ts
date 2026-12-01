@@ -30,6 +30,7 @@ export interface EscortProfileStats {
 
 export interface ManagedEscortProfile {
   id: number;
+  public_id?: string;
   display_name: string;
   email: string;
   password: string;
