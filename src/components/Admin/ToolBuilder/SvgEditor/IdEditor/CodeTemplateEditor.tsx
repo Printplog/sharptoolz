@@ -209,13 +209,17 @@ export const CodeTemplateEditor = forwardRef<CodeTemplateEditorRef, CodeTemplate
     );
 
     const restoreCaret = useCallback(
-      (caret: number) => {
+      (caret: number, savedScroll?: { top: number; left: number }) => {
         lastSelectionRef.current = { start: caret, end: caret };
         requestAnimationFrame(() => {
           const ta = textareaRef.current;
           if (!ta) return;
-          ta.focus();
+          const top = savedScroll ? savedScroll.top : ta.scrollTop;
+          const left = savedScroll ? savedScroll.left : ta.scrollLeft;
+          ta.focus({ preventScroll: true });
           ta.setSelectionRange(caret, caret);
+          ta.scrollTop = top;
+          ta.scrollLeft = left;
           syncScroll();
         });
       },
@@ -242,13 +246,15 @@ export const CodeTemplateEditor = forwardRef<CodeTemplateEditorRef, CodeTemplate
 
     const insertAt = useCallback(
       (token: string, start: number, end: number) => {
+        const ta = textareaRef.current;
+        const savedScroll = ta ? { top: ta.scrollTop, left: ta.scrollLeft } : undefined;
         const safeStart = Math.max(0, Math.min(start, value.length));
         const safeEnd = Math.max(safeStart, Math.min(end, value.length));
         const next = value.slice(0, safeStart) + token + value.slice(safeEnd);
         const caret = safeStart + token.length;
         pushHistory(next, caret, false);
         onChange(next);
-        restoreCaret(caret);
+        restoreCaret(caret, savedScroll);
       },
       [value, onChange, pushHistory, restoreCaret]
     );
@@ -345,11 +351,13 @@ export const CodeTemplateEditor = forwardRef<CodeTemplateEditorRef, CodeTemplate
     const handleQuickFix = (badToken: string, suggestion: string) => {
       const idx = value.indexOf(badToken);
       if (idx === -1) return;
+      const ta = textareaRef.current;
+      const savedScroll = ta ? { top: ta.scrollTop, left: ta.scrollLeft } : undefined;
       const next = value.slice(0, idx) + suggestion + value.slice(idx + badToken.length);
       const caret = idx + suggestion.length;
       pushHistory(next, caret, false);
       onChange(next);
-      restoreCaret(caret);
+      restoreCaret(caret, savedScroll);
     };
 
     const canUndo = historyIdxRef.current > 0;
