@@ -32,6 +32,8 @@ interface QRCodeBuilderProps {
   currentFieldValues?: Record<string, string>;
   defaultTextContent?: string;
   barcodeSymbology?: string; // If set, render a barcode preview (this bcid) instead of a QR preview
+  /** Optional SVG-derived rows to pre-fill when opening Builder with no custom rule yet */
+  autoPrefillRows?: Array<{ label: string; fieldId: string }>;
 }
 
 type RandomType = 'number' | 'letter' | 'both';
@@ -108,6 +110,7 @@ export default function QRCodeBuilder({
   trigger,
   currentFieldValues = {},
   barcodeSymbology,
+  autoPrefillRows,
 }: QRCodeBuilderProps) {
   const [isAuto, setIsAuto] = useState<boolean>(() => value?.startsWith("AUTO:") || false);
   const patternWithoutAuto = value?.startsWith("AUTO:") ? value.substring(5) : value;
@@ -117,12 +120,23 @@ export default function QRCodeBuilder({
   const [sampleInputs] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    const pattern = value?.startsWith("AUTO:") ? value.substring(5) : value;
     if (!open) {
-      const patternWithoutAuto = value?.startsWith("AUTO:") ? value.substring(5) : value;
-      setRows(parseQRCodePattern(patternWithoutAuto || ""));
+      setRows(parseQRCodePattern(pattern || ""));
       setIsAuto(value?.startsWith("AUTO:") || false);
+    } else if (!pattern && autoPrefillRows && autoPrefillRows.length > 0) {
+      // Pre-fill rows from editable SVG fields so admin can remove/add/reorder
+      // lines when creating a custom override.
+      setRows(
+        autoPrefillRows.map((r) => ({
+          id: createRowId(),
+          label: r.label,
+          parts: [{ type: 'dep', fieldName: r.fieldId }],
+        }))
+      );
+      setIsAuto(true);
     }
-  }, [value, open]);
+  }, [value, open, autoPrefillRows]);
 
   const availableFields = useMemo(() => {
     const fields = new Set<string>();
