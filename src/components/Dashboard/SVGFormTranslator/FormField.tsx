@@ -85,7 +85,8 @@ const FormFieldComponent: React.FC<{
     // fresh: a "regenerate" click picks new random parts; otherwise the page's are reused
     const generateFieldValue = useCallback((fresh = false) => {
       if (isAutoSvgBarcode) {
-        return buildAutoBarcodeText(fieldsForDependencies, field.symbology, field.id, svgRaw);
+        const sym = field.type === "qrcode" ? "qrcode" : field.symbology;
+        return buildAutoBarcodeText(fieldsForDependencies, sym, field.id, svgRaw);
       }
 
       const fieldMap: Record<string, string | number | boolean> = {};
@@ -820,13 +821,21 @@ const FormFieldComponent: React.FC<{
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => handleChange(generateFieldValue(true))}
+                    onClick={() => {
+                      const nextVal = generateFieldValue(true);
+                      if (isAutoSvgBarcode) {
+                        userEditedAutoBarcodeRef.current = false;
+                        updateField(field.id, nextVal, { touched: isPurchased ? true : false });
+                      } else {
+                        handleChange(nextVal);
+                      }
+                    }}
                     className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-full h-8 px-3"
                     disabled={isFieldDisabled}
-                    title="Regenerate QR content"
+                    title={isAutoSvgBarcode ? "Resync QR code from editable fields" : "Regenerate QR content"}
                   >
                     <RotateCcw className="w-3 h-3 mr-2" />
-                    Regenerate
+                    {isAutoSvgBarcode ? "Resync" : "Regenerate"}
                   </Button>
                 )}
               </div>
@@ -834,7 +843,13 @@ const FormFieldComponent: React.FC<{
             <QRCodeInputField
               ref={qrRef}
               value={value as string}
-              onChange={handleChange}
+              onChange={(nextVal) => {
+                const currentText = typeof value === "string" ? value : String(value ?? "");
+                if (isAutoSvgBarcode && nextVal !== currentText) {
+                  userEditedAutoBarcodeRef.current = true;
+                }
+                handleChange(nextVal);
+              }}
               disabled={isFieldDisabled}
             />
           </div>

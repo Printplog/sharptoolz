@@ -74,16 +74,18 @@ const EXCLUDED_SVG_PREFIXES = [
 ];
 
 /**
- * True when a barcode field should automatically pull its content from the
- * template's editable SVG fields (i.e. `barcode_AUTO:(symbology)` with no
- * custom override rule).
+ * True when a barcode or QR code field should automatically pull its content
+ * from the template's editable SVG fields (i.e. `.barcode_AUTO:(symbology)` or
+ * `.qrcode_AUTO:` with no custom override rule).
  */
 export function isAutoFromSvgBarcode(
   field: Pick<FormField, "type" | "generationRule"> | null | undefined
 ): boolean {
   if (!field) return false;
-  return field.type === "barcode" && field.generationRule === "AUTO:";
+  return (field.type === "barcode" || field.type === "qrcode") && field.generationRule === "AUTO:";
 }
+
+export const isAutoFromSvgCode = isAutoFromSvgBarcode;
 
 /** Resolve a FormField's human-readable value for barcode encoding. */
 export function resolveFieldDisplayValue(field: FormField): string {
