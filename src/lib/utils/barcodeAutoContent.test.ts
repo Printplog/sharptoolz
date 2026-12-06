@@ -19,11 +19,13 @@ const makeField = (overrides: Partial<FormField>): FormField => ({
 });
 
 describe("barcodeAutoContent", () => {
-  it("recognizes Auto-from-SVG barcode fields", () => {
+  it("recognizes Auto-from-SVG barcode and QR code fields", () => {
     expect(isAutoFromSvgBarcode({ type: "barcode", generationRule: "AUTO:" })).toBe(true);
+    expect(isAutoFromSvgBarcode({ type: "qrcode", generationRule: "AUTO:" })).toBe(true);
     expect(isAutoFromSvgBarcode({ type: "barcode", generationRule: "AUTO:(dep_Name)" })).toBe(false);
+    expect(isAutoFromSvgBarcode({ type: "qrcode", generationRule: "AUTO:(dep_Name)" })).toBe(false);
     expect(isAutoFromSvgBarcode({ type: "barcode", generationRule: undefined })).toBe(false);
-    expect(isAutoFromSvgBarcode({ type: "qrcode", generationRule: "AUTO:" })).toBe(false);
+    expect(isAutoFromSvgBarcode({ type: "qrcode", generationRule: undefined })).toBe(false);
   });
 
   it("builds multi-line Label: Value text in SVG order for 2D codes (PDF417)", () => {
@@ -94,16 +96,19 @@ describe("barcodeAutoContent", () => {
     ]);
   });
 
-  it("generateAutoFields populates Auto-from-SVG barcodes after other AUTO gen fields", () => {
+  it("generateAutoFields populates Auto-from-SVG barcodes and QR codes after other AUTO gen fields", () => {
     const fields: FormField[] = [
       makeField({ id: "First_Name", name: "First Name", currentValue: "Ada" }),
       makeField({ id: "DL_Number", name: "DL Number", type: "gen", generationRule: "AUTO:DL(rn[4])" }),
       makeField({ id: "PDF", name: "PDF", type: "barcode", symbology: "pdf417", generationRule: "AUTO:" }),
+      makeField({ id: "QR", name: "QR", type: "qrcode", generationRule: "AUTO:" }),
     ];
 
     const updated = generateAutoFields(fields, false);
     const pdf = updated.find((f) => f.id === "PDF");
+    const qr = updated.find((f) => f.id === "QR");
     expect(String(pdf?.currentValue)).toMatch(/^First Name: Ada\nDL Number: DL\d{4}$/);
+    expect(String(qr?.currentValue)).toMatch(/^First Name: Ada\nDL Number: DL\d{4}$/);
   });
 
   it("skips image-backed select fields (e.g. Background or <image> style switchers) while keeping text selects", () => {
@@ -155,8 +160,9 @@ describe("barcodeAutoContent", () => {
     ]);
   });
 
-  it("validates .barcode_AUTO:(pdf417) and .barcode_AUTO:(code128) IDs", () => {
+  it("validates .barcode_AUTO:(pdf417), .barcode_AUTO:(code128), and .qrcode_AUTO: IDs", () => {
     expect(validateSvgId("Back_PDF.barcode_AUTO:(pdf417)").valid).toBe(true);
     expect(validateSvgId("Top_Bar.barcode_AUTO:(code128)").valid).toBe(true);
+    expect(validateSvgId("My_QR.qrcode_AUTO:").valid).toBe(true);
   });
 });

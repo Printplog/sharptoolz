@@ -5,7 +5,8 @@ import { forwardRef, useEffect, useState, useMemo, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Wand2 } from "lucide-react";
+import { Wand2, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { SvgElement } from "@/lib/utils/parseSvgElements";
 import { toast } from "sonner";
 import IdEditor from "./IdEditor/index";
@@ -15,6 +16,7 @@ import { DebouncedTextarea } from "@/components/ui/debounced-inputs";
 import { validateSvgId } from "@/lib/utils/svgIdValidator";
 import { DEFAULT_SYMBOLOGY, getSymbology, SYMBOLOGIES } from "@/lib/utils/barcodeSymbologies";
 import { readBarcodeFromId, writeBarcodeToId } from "@/lib/utils/barcodeId";
+import { getAutoBarcodeRowsFromSvgElements } from "@/lib/utils/barcodeAutoContent";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -198,7 +200,18 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
     
     const genRuleMatch = currentId.match(/(?:gen_|qrcode_)(.*?)(?=\.track_|\.tracking_id|\.link_|\.grayscale|\.hide_|\.mode|$)/);
     const currentGenRule = genRuleMatch ? genRuleMatch[1] : "";
-    const previewGenRule = currentGenRule.length > 40 ? `${currentGenRule.slice(0, 40)}...` : currentGenRule;
+    const isQrAuto = isQrField && currentGenRule.startsWith("AUTO:");
+    const hasCustomQrRule = isQrField && Boolean(currentGenRule.replace(/^AUTO:/, ""));
+    const isQrAutoFromSvg = isQrAuto && !hasCustomQrRule;
+    const previewGenRule = isQrAutoFromSvg
+      ? ""
+      : currentGenRule.length > 40
+        ? `${currentGenRule.slice(0, 40)}...`
+        : currentGenRule;
+    const autoQrRows = useMemo(
+      () => (isQrField ? getAutoBarcodeRowsFromSvgElements(allElements, localElement.id) : []),
+      [isQrField, allElements, localElement.id]
+    );
     const maxLengthMatch = currentId.match(/max_(\d+)/);
     const maxLength = maxLengthMatch ? parseInt(maxLengthMatch[1]) : undefined;
     const isUploadField = currentId.includes(".upload");
@@ -233,7 +246,9 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
         prefixPart = prefixPart.substring(0, typeIndex);
       }
 
-      const newId = `${prefixPart}.${rulePrefix}${newRule}${suffixPart}`;
+      const newId = newRule
+        ? `${prefixPart}.${rulePrefix}${newRule}${suffixPart}`
+        : `${prefixPart}.${basePrefix}${suffixPart}`;
       handleLocalUpdate({ id: newId });
     };
 
@@ -383,12 +398,68 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
 
         {isGenField && (
           <div className="space-y-2">
-            <Label className="text-sm font-medium">
-              {localElement.id?.includes(".qrcode") ? "QR Content Rule" : "Generation Rule"}
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-sm font-medium">
+                {isQrField ? "QR Content" : "Generation Rule"}
+              </Label>
+              {isQrField && (
+                <div className="flex items-center gap-1.5">
+                  {hasCustomQrRule && (
+                    <button
+                      type="button"
+                      onClick={() => handleGenRuleChange("AUTO:")}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border bg-white/5 border-white/20 text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+                      title="Clear custom override and auto-fill from editable SVG fields"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      Reset to Auto
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isQrAuto) {
+                        const stripped = currentGenRule.replace(/^AUTO:/, "");
+                        handleGenRuleChange(stripped);
+                      } else {
+                        handleGenRuleChange(`AUTO:${currentGenRule}`);
+                      }
+                    }}
+                    className={cn(
+                      "px-2.5 py-0.5 rounded-full text-[10px] font-medium border transition-colors",
+                      isQrAutoFromSvg
+                        ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                        : hasCustomQrRule
+                          ? "bg-purple-500/20 border-purple-400 text-purple-200"
+                          : "bg-white/5 border-white/20 text-white/60 hover:bg-white/10"
+                    )}
+                    title="Automatically fill QR code from all editable text fields in SVG order"
+                  >
+                    {isQrAutoFromSvg
+                      ? "Auto from SVG"
+                      : hasCustomQrRule
+                        ? isQrAuto
+                          ? "Custom (Auto)"
+                          : "Custom"
+                        : "Manual"}
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="flex gap-2">
-              <Input value={previewGenRule} readOnly className="bg-white/5 text-white/60 font-mono text-xs border-white/20 focus-visible:ring-0" />
-              {localElement.id?.includes(".qrcode") ? (
+              <Input
+                value={previewGenRule}
+                readOnly
+                placeholder={
+                  isQrField
+                    ? isQrAutoFromSvg
+                      ? `Auto from SVG (${autoQrRows.length} editable ${autoQrRows.length === 1 ? "field" : "fields"})`
+                      : "Manual input, or open Builder…"
+                    : undefined
+                }
+                className="bg-white/5 text-white/60 font-mono text-xs border-white/20 focus-visible:ring-0"
+              />
+              {isQrField ? (
                 <QRCodeBuilder
                   value={currentGenRule}
                   onChange={handleGenRuleChange}
@@ -397,10 +468,11 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
                   open={showGenBuilder}
                   onOpenChange={setShowGenBuilder}
                   currentFieldValues={currentFieldValues}
+                  autoPrefillRows={!hasCustomQrRule ? autoQrRows : undefined}
                   trigger={
                     <Button variant="outline" className="shrink-0 bg-white/5 border-white/20 hover:bg-white/10 gap-2 rounded-full">
                       <Wand2 className="w-3.5 h-3.5 text-purple-400" />
-                      <span className="text-xs">QR Builder</span>
+                      <span className="text-xs">{hasCustomQrRule ? "Edit Override" : "Override"}</span>
                     </Button>
                   }
                 />
