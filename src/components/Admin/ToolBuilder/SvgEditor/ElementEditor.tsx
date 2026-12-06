@@ -186,8 +186,14 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
     const isGenField = (currentId.includes(".gen") || isQrField) && !isBarcodeField;
     const barcodeCarrier = isBarcodeField ? readBarcodeFromId(currentId) : null;
     const currentSymbology = barcodeCarrier?.symbology || DEFAULT_SYMBOLOGY;
+    const isBarcodeAuto = Boolean(barcodeCarrier?.isAuto);
+    const hasCustomBarcodeRule = Boolean(barcodeCarrier?.rule);
     const currentBarcodeRule = barcodeCarrier ? (barcodeCarrier.isAuto ? "AUTO:" : "") + barcodeCarrier.rule : "";
-    const previewBarcodeRule = currentBarcodeRule.length > 40 ? `${currentBarcodeRule.slice(0, 40)}...` : currentBarcodeRule;
+    const previewBarcodeRule = !hasCustomBarcodeRule
+      ? ""
+      : currentBarcodeRule.length > 40
+        ? `${currentBarcodeRule.slice(0, 40)}...`
+        : currentBarcodeRule;
     const currentSymbologyCategory = getSymbology(currentSymbology)?.category ?? "Linear";
     
     const genRuleMatch = currentId.match(/(?:gen_|qrcode_)(.*?)(?=\.track_|\.tracking_id|\.link_|\.grayscale|\.hide_|\.mode|$)/);
@@ -234,12 +240,33 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
     const handleBarcodeCategoryChange = (cat: string) => {
       const first = SYMBOLOGIES.find((s) => s.category === cat);
       if (first && first.bcid !== currentSymbology) {
-        handleLocalUpdate({ id: writeBarcodeToId(localElement.id || "", { symbology: first.bcid }) });
+        // Fresh bare `.barcode` defaults to Auto-from-SVG when admin picks a symbology
+        const isFreshBare = barcodeCarrier && !barcodeCarrier.symbology && !barcodeCarrier.rule;
+        handleLocalUpdate({
+          id: writeBarcodeToId(localElement.id || "", {
+            symbology: first.bcid,
+            ...(isFreshBare ? { isAuto: true } : {}),
+          }),
+        });
       }
     };
 
     const handleSymbologyChange = (newSym: string) => {
-      handleLocalUpdate({ id: writeBarcodeToId(localElement.id || "", { symbology: newSym }) });
+      const isFreshBare = barcodeCarrier && !barcodeCarrier.symbology && !barcodeCarrier.rule;
+      handleLocalUpdate({
+        id: writeBarcodeToId(localElement.id || "", {
+          symbology: newSym,
+          ...(isFreshBare ? { isAuto: true } : {}),
+        }),
+      });
+    };
+
+    const handleToggleBarcodeAuto = (enabled: boolean) => {
+      handleLocalUpdate({ id: writeBarcodeToId(localElement.id || "", { isAuto: enabled }) });
+    };
+
+    const handleResetBarcodeToAuto = () => {
+      handleLocalUpdate({ id: writeBarcodeToId(localElement.id || "", { rule: "", isAuto: true }) });
     };
 
     const handleBarcodeContentRuleChange = (newRule: string) => {
@@ -408,6 +435,10 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
             handleSymbologyChange={handleSymbologyChange}
             previewBarcodeRule={previewBarcodeRule}
             currentBarcodeRule={currentBarcodeRule}
+            isBarcodeAuto={isBarcodeAuto}
+            hasCustomBarcodeRule={hasCustomBarcodeRule}
+            handleToggleBarcodeAuto={handleToggleBarcodeAuto}
+            handleResetBarcodeToAuto={handleResetBarcodeToAuto}
             handleBarcodeContentRuleChange={handleBarcodeContentRuleChange}
             allElements={allElements}
             maxLength={maxLength}

@@ -32,6 +32,11 @@ import QRCodeInputField, { type QRCodeInputFieldRef } from "@/components/ui/QRCo
 import BarcodeInputField, { type BarcodeInputFieldRef } from "@/components/ui/BarcodeInputField";
 import { generateValue, applyMaxGeneration } from "@/lib/utils/fieldGenerator";
 import { extractFromDependency, dateFormatsOf } from "@/lib/utils/fieldExtractor";
+import {
+  buildAutoBarcodeText,
+  getAutoBarcodeDependencySignature,
+  isAutoFromSvgBarcode,
+} from "@/lib/utils/barcodeAutoContent";
 
 const FormFieldComponent: React.FC<{
   field: FormField;
@@ -46,6 +51,7 @@ const FormFieldComponent: React.FC<{
     const updateField = useToolStore((state) => state.updateField);
     const notifyDependents = useToolStore((state) => state.notifyDependents);
     const storeFields = useToolStore((state) => state.fields);
+    const svgRaw = useToolStore((state) => state.svgRaw);
 
     // Get latest value from store if available, otherwise use field prop
     const fieldFromStore = storeFields.find(f => f.id === field.id);
@@ -56,6 +62,8 @@ const FormFieldComponent: React.FC<{
     const dateInputRef = useRef<HTMLInputElement>(null);
     const qrRef = useRef<QRCodeInputFieldRef>(null);
     const barcodeRef = useRef<BarcodeInputFieldRef>(null);
+    const prevAutoBarcodeSigRef = useRef<string | null>(null);
+    const userEditedAutoBarcodeRef = useRef<boolean>(false);
 
     // Track raw date value for date inputs (YYYY-MM-DD format)
     const [rawDateValue, setRawDateValue] = useState<string>(() => {
@@ -71,9 +79,15 @@ const FormFieldComponent: React.FC<{
       return toLocalIsoDate(new Date());
     });
 
+    const isAutoSvgBarcode = isAutoFromSvgBarcode(field);
+
     // Generate value based on generation rule or fallback to simple random
     // fresh: a "regenerate" click picks new random parts; otherwise the page's are reused
     const generateFieldValue = useCallback((fresh = false) => {
+      if (isAutoSvgBarcode) {
+        return buildAutoBarcodeText(fieldsForDependencies, field.symbology, field.id, svgRaw);
+      }
+
       const fieldMap: Record<string, string | number | boolean> = {};
       allFields.forEach((f) => {
         // Use display text for selects if available, consistent with generateAutoFields
@@ -106,7 +120,7 @@ const FormFieldComponent: React.FC<{
         result += chars.charAt(Math.floor(Math.random() * chars.length));
       }
       return result;
-    }, [field.id, field.generationRule, field.max, field.maxGeneration, allFields]);
+    }, [isAutoSvgBarcode, fieldsForDependencies, field.symbology, field.id, svgRaw, field.generationRule, field.max, field.maxGeneration, allFields]);
 
     const dependencies = useMemo(() => {
       const deps = new Set<string>();
@@ -132,6 +146,9 @@ const FormFieldComponent: React.FC<{
     }, [field.dependsOn]);
 
     const dependencyValuesString = useMemo(() => {
+      if (isAutoSvgBarcode) {
+        return getAutoBarcodeDependencySignature(fieldsForDependencies, field.id, svgRaw);
+      }
       return dependencies
         .map((depId) => {
           const depField = fieldsForDependencies.find((f) => f.id === depId);
@@ -140,7 +157,7 @@ const FormFieldComponent: React.FC<{
             : "";
         })
         .join("|");
-    }, [dependencies, fieldsForDependencies]);
+    }, [isAutoSvgBarcode, field.id, svgRaw, dependencies, fieldsForDependencies]);
 
     const dependsOnValue = useMemo(() => {
       if (!dependsOnFieldId) return null;
@@ -167,6 +184,29 @@ const FormFieldComponent: React.FC<{
     }, [dependsOnValue]);
 
     useEffect(() => {
+      // Auto-from-SVG barcode: live-sync from all editable non-image fields in
+      // SVG order unless the user manually edited this barcode.
+      if (isAutoSvgBarcode) {
+        const prevSig = prevAutoBarcodeSigRef.current;
+        prevAutoBarcodeSigRef.current = dependencyValuesString;
+
+        if (userEditedAutoBarcodeRef.current) return;
+
+        // On purchased docs, preserve the saved barcode on initial mount and
+        // only live-sync when an editable source field actually changes.
+        if (isPurchased && prevSig === null) return;
+        if (isPurchased && prevSig === dependencyValuesString) return;
+
+        const nextVal = generateFieldValue();
+        if (nextVal !== value) {
+          // On purchased docs, mark touched so the updated barcode + PNG are
+          // included in field_updates on save. On new docs, keep untouched so
+          // submit-time auto-gen stays consistent.
+          updateField(field.id, nextVal, { touched: isPurchased ? true : false });
+        }
+        return;
+      }
+
       const hasGeneration = field.type === "gen" || !!field.generationRule;
       if (!hasGeneration || isPurchased) return;
 
@@ -185,6 +225,7 @@ const FormFieldComponent: React.FC<{
         updateField(field.id, generateFieldValue());
       }
     }, [
+      isAutoSvgBarcode,
       field.type,
       field.id,
       field.generationRule,
@@ -829,13 +870,21 @@ const FormFieldComponent: React.FC<{
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => handleChange(generateFieldValue(true))}
+                    onClick={() => {
+                      const nextVal = generateFieldValue(true);
+                      if (isAutoSvgBarcode) {
+                        userEditedAutoBarcodeRef.current = false;
+                        updateField(field.id, nextVal, { touched: isPurchased ? true : false });
+                      } else {
+                        handleChange(nextVal);
+                      }
+                    }}
                     className="bg-white/10 border-white/20 text-white hover:bg-white/20 rounded-full h-8 px-3"
                     disabled={isFieldDisabled}
-                    title="Regenerate barcode content"
+                    title={isAutoSvgBarcode ? "Resync barcode from editable fields" : "Regenerate barcode content"}
                   >
                     <RotateCcw className="w-3 h-3 mr-2" />
-                    Regenerate
+                    {isAutoSvgBarcode ? "Resync" : "Regenerate"}
                   </Button>
                 )}
               </div>
@@ -845,9 +894,20 @@ const FormFieldComponent: React.FC<{
               value={typeof value === "string" ? value : String(value ?? "")}
               symbology={field.symbology}
               disabled={isFieldDisabled}
-              onCommit={(text, dataUrl) =>
-                updateField(field.id, text, { barcodeImage: dataUrl })
-              }
+              onCommit={(text, dataUrl) => {
+                // Baking the PNG for an already-synced value shouldn't mark the
+                // field as manually touched — otherwise Auto-from-SVG stops
+                // following subsequent edits to other form fields.
+                const currentText = typeof value === "string" ? value : String(value ?? "");
+                const isUserEdit = text !== currentText;
+                if (isAutoSvgBarcode && isUserEdit) {
+                  userEditedAutoBarcodeRef.current = true;
+                }
+                updateField(field.id, text, {
+                  barcodeImage: dataUrl,
+                  ...(isUserEdit ? {} : { touched: fieldFromStore?.touched ?? false }),
+                });
+              }}
             />
           </div>
         );
