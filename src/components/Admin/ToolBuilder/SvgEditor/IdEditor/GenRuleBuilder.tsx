@@ -9,14 +9,38 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { Copy, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Trash2,
+  Maximize2,
+  Minimize2,
+  SlidersHorizontal,
+  Code2,
+  FileText,
+  Search,
+  GripVertical,
+  Sparkles,
+  Check,
+} from "lucide-react";
 import { SortableList } from "@/components/ui/SortableList";
 import { remapIndex } from "@/lib/utils/remapIndex";
+import {
+  dslToTemplateText,
+  templateTextToDsl,
+  lintTemplateText,
+  renderTemplatePreview,
+} from "@/lib/utils/codeTemplateCodec";
+import {
+  CodeTemplateEditor,
+  FIELD_DRAG_MIME,
+  type CodeTemplateEditorRef,
+} from "./CodeTemplateEditor";
 
 interface GenRuleBuilderProps {
   value: string;
@@ -66,19 +90,28 @@ export default function GenRuleBuilder({
   // Strip AUTO: prefix before parsing to avoid showing it as a rule
   const patternWithoutAuto = value?.startsWith("AUTO:") ? value.substring(5) : value;
   const [parts, setParts] = useState<PatternPart[]>(() => parsePattern(patternWithoutAuto || ""));
+  const [templateText, setTemplateText] = useState<string>(() => dslToTemplateText(value || ""));
+  const [builderMode, setBuilderMode] = useState<"ui" | "editor">("ui");
+  const [activeEditorTab, setActiveEditorTab] = useState<"edit" | "text">("edit");
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [fieldSearch, setFieldSearch] = useState<string>("");
+  const [copiedPreview, setCopiedPreview] = useState<boolean>(false);
+  const editorRef = useRef<CodeTemplateEditorRef>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [countInputs, setCountInputs] = useState<Record<number, string>>({});
   const [sampleInputs, setSampleInputs] = useState<Record<string, string>>({});
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Reset parts when value changes externally
+  // Reset parts when value changes externally or dialog opens/closes
   useEffect(() => {
     if (!open) {
-      // Strip AUTO: prefix before parsing to avoid showing it as a rule
       const patternWithoutAuto = value?.startsWith("AUTO:") ? value.substring(5) : value;
       setParts(parsePattern(patternWithoutAuto || ""));
-      setCountInputs({}); // Clear count inputs when dropdown closes
+      setTemplateText(dslToTemplateText(value || ""));
+      setCountInputs({}); // Clear count inputs when dialog closes
       setIsAuto(value?.startsWith("AUTO:") || false);
+      setBuilderMode("ui");
+      setActiveEditorTab("edit");
     }
   }, [value, open]);
 
@@ -97,29 +130,67 @@ export default function GenRuleBuilder({
     return Array.from(fields).sort();
   }, [allElements]);
 
+  const filteredFields = useMemo(() => {
+    const q = fieldSearch.trim().toLowerCase();
+    if (!q) return availableFields;
+    return availableFields.filter(
+      (f) => f.toLowerCase().includes(q) || f.replace(/_/g, " ").toLowerCase().includes(q)
+    );
+  }, [availableFields, fieldSearch]);
+
+  const previewFieldsMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    availableFields.forEach((field) => {
+      if (sampleInputs[field] !== undefined) {
+        map[field] = sampleInputs[field];
+      } else if (currentFieldValues[field] !== undefined) {
+        map[field] = String(currentFieldValues[field]);
+      } else {
+        map[field] = `Sample_${field}`;
+      }
+    });
+    return map;
+  }, [availableFields, currentFieldValues, sampleInputs]);
+
+  const templateLint = useMemo(
+    () => lintTemplateText(templateText, availableFields),
+    [templateText, availableFields]
+  );
+
+  const templatePreview = useMemo(
+    () => renderTemplatePreview(templateText, previewFieldsMap, availableFields),
+    [templateText, previewFieldsMap, availableFields]
+  );
+
   // Generate preview using current field values
   const preview = useMemo(() => {
     try {
       const basePattern = buildPattern(parts);
       const pattern = isAuto ? `AUTO:${basePattern}` : basePattern;
-      const previewFields: Record<string, string> = {};
-
-      // Use current field values if available, otherwise use sample inputs or fallback
-      availableFields.forEach(field => {
-        if (sampleInputs[field] !== undefined) {
-          previewFields[field] = sampleInputs[field];
-        } else if (currentFieldValues[field] !== undefined) {
-          previewFields[field] = String(currentFieldValues[field]);
-        } else {
-          previewFields[field] = `Sample_${field}`;
-        }
-      });
-
-      return generateValue(pattern, previewFields, maxLength);
+      return generateValue(pattern, previewFieldsMap, maxLength);
     } catch (error) {
       return `Error: ${error instanceof Error ? error.message : 'Invalid pattern'}`;
     }
-  }, [parts, availableFields, maxLength, currentFieldValues, isAuto, sampleInputs]);
+  }, [parts, previewFieldsMap, maxLength, isAuto]);
+
+  const switchMode = useCallback((nextMode: "ui" | "editor") => {
+    if (nextMode === builderMode) return;
+    if (nextMode === "editor") {
+      setTemplateText(dslToTemplateText(buildPattern(parts)));
+    } else {
+      const compiled = templateTextToDsl(templateText, false);
+      setParts(parsePattern(compiled));
+      setCountInputs({});
+    }
+    setBuilderMode(nextMode);
+  }, [builderMode, parts, templateText]);
+
+  const QUICK_TOKENS = [
+    { label: "Random Digits (6)", token: "{{rn[6]}}" },
+    { label: "Random Uppercase (4)", token: "{{ru[4]}}" },
+    { label: "Current Date", token: "{{date[YYYY-MM-DD]}}" },
+    { label: "Current Year", token: "{{env_YEAR}}" },
+  ];
 
   const handleAddPart = useCallback((type: PatternPart['type']) => {
     const newPart: PatternPart =
@@ -192,77 +263,152 @@ export default function GenRuleBuilder({
   }, [parts]);
 
   const handleApply = useCallback(() => {
+    if (builderMode === "editor") {
+      onChange(templateTextToDsl(templateText, isAuto));
+      onOpenChange(false);
+      return;
+    }
     const basePattern = buildPattern(parts);
     const finalPattern = isAuto ? `AUTO:${basePattern}` : basePattern;
     onChange(finalPattern);
     onOpenChange(false);
-  }, [parts, isAuto, onChange, onOpenChange]);
+  }, [builderMode, templateText, parts, isAuto, onChange, onOpenChange]);
 
   const handleCancel = useCallback(() => {
     // Strip AUTO: prefix before parsing to avoid showing it as a rule
     const patternWithoutAuto = value?.startsWith("AUTO:") ? value.substring(5) : value;
     setParts(parsePattern(patternWithoutAuto || "")); // Reset to original value
+    setTemplateText(dslToTemplateText(value || ""));
     onOpenChange(false);
   }, [value, onOpenChange]);
 
+  const handleCopyPreview = () => {
+    const textToCopy = builderMode === "editor" ? templatePreview.renderedText : preview;
+    if (!textToCopy) return;
+    navigator.clipboard?.writeText(textToCopy);
+    setCopiedPreview(true);
+    setTimeout(() => setCopiedPreview(false), 1500);
+  };
+
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger asChild>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
         {trigger}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="center"
-        sideOffset={8}
-        collisionPadding={12}
+      </DialogTrigger>
+      <DialogContent
         className={cn(
-          "w-[700px] max-w-[90vw] h-[350px]",
-          "bg-black/95 backdrop-blur-sm border-white/20 rounded-xl",
-          "p-4 shadow-xl text-white flex flex-col",
-          "z-[100]"
+          "bg-[#090b10]/98 backdrop-blur-md border-white/15 text-white p-0 gap-0 flex flex-col overflow-hidden transition-all duration-200",
+          isFullscreen
+            ? "w-[98vw] max-w-[98vw] sm:max-w-[98vw] h-[96vh] rounded-xl"
+            : "w-[92vw] max-w-5xl sm:max-w-5xl h-[82vh] rounded-2xl"
         )}
       >
-        <div className="mb-0 flex flex-col gap-1 shrink-0 pb-2 border-b border-white/10">
-          <div className="text-sm font-semibold text-white">
-            Generation Rule Builder
+        {/* Top Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 shrink-0 pr-12">
+          <div className="flex items-center gap-3 min-w-0 flex-wrap">
+            <DialogTitle className="text-sm font-semibold text-white truncate">
+              Generation Rule Builder
+            </DialogTitle>
+            {defaultTextContent && (
+              <div className="text-xs text-white/50 flex items-center gap-1.5 min-w-0">
+                <span>Default:</span>
+                <span className="font-mono text-white/80 bg-white/5 px-2 py-0.5 rounded border border-white/10 truncate max-w-[260px]">
+                  {defaultTextContent}
+                </span>
+              </div>
+            )}
           </div>
-          {defaultTextContent && (
-            <div className="text-xs text-white/60 flex items-center gap-2">
-              <span>Default text:</span>
-              <span className="font-mono text-white/80 bg-white/5 px-2 py-0.5 rounded border border-white/10">
-                {defaultTextContent}
-              </span>
+
+          <div className="flex items-center gap-2">
+            {/* Mode Switch: UI Builder first (default), Template Editor second */}
+            <div className="inline-flex rounded-full bg-white/5 border border-white/10 p-0.5">
+              <button
+                type="button"
+                onClick={() => switchMode("ui")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors",
+                  builderMode === "ui"
+                    ? "bg-white/15 text-white"
+                    : "text-white/50 hover:text-white/80"
+                )}
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                UI Builder
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode("editor")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors",
+                  builderMode === "editor"
+                    ? "bg-white/15 text-white"
+                    : "text-white/50 hover:text-white/80"
+                )}
+              >
+                <Code2 className="w-3 h-3" />
+                Template
+              </button>
             </div>
-          )}
+
+            <button
+              type="button"
+              onClick={() => setIsAuto((prev) => !prev)}
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors",
+                isAuto
+                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
+                  : "bg-white/5 border-white/20 text-white/60 hover:bg-white/10"
+              )}
+              title="When enabled, this gen field will be auto-generated before save (AUTO: prefix)."
+            >
+              AUTO
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-full bg-white/5 border border-white/15 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+              title={isFullscreen ? "Exit fullscreen" : "Expand to fullscreen"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Cheatsheet Collapsible */}
-        <div className="px-3 pt-2 pb-2 shrink-0 border-b border-white/10">
-          <details className="group">
-            <summary className="text-[10px] text-white/40 cursor-pointer hover:text-white/60 transition-colors list-none flex items-center gap-1 select-none">
-              <span className="group-open:rotate-90 transition-transform">▸</span>
-              <span>Syntax Cheatsheet</span>
-            </summary>
-            <div className="mt-2 text-[10px] text-white/50 grid grid-cols-2 gap-x-4 gap-y-1 p-2 bg-white/5 rounded border border-white/10">
-              <div><span className="text-blue-300">rn[5]</span> - 5 random numbers</div>
-              <div><span className="text-green-300">rc[5]</span> - 5 random chars (mixed)</div>
-              <div><span className="text-green-300">ru[5]</span> - 5 random chars (UPPER)</div>
-              <div><span className="text-green-300">rl[5]</span> - 5 random chars (lower)</div>
-              <div><span className="text-purple-300">dep_ID</span> - Value from field ID</div>
-              <div><span className="text-purple-300">dep_ID[w1]</span> - 1st word from field</div>
-              <div><span className="text-orange-300">A[5]</span> - Repeat 'A' 5 times</div>
-              <div><span className="text-yellow-300">&lt;[fill]</span> - Fill remaining space</div>
-              <div><span className="text-cyan-300">date[YYYY-MM-DD]</span> - Current date</div>
-              <div><span className="text-pink-300">env_YEAR</span> - Env variable</div>
+        {builderMode === "ui" ? (
+          <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            {/* Cheatsheet Collapsible */}
+            <div className="px-5 py-2 shrink-0 border-b border-white/10 bg-white/[0.01]">
+              <details className="group">
+                <summary className="text-[11px] text-white/50 cursor-pointer hover:text-white/80 transition-colors list-none flex items-center gap-1.5 select-none">
+                  <span className="group-open:rotate-90 transition-transform">▸</span>
+                  <span>Syntax Cheatsheet</span>
+                </summary>
+                <div className="mt-2 text-[11px] text-white/60 grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 p-2.5 bg-white/5 rounded-lg border border-white/10">
+                  <div><span className="text-blue-300 font-mono">rn[5]</span> - 5 random numbers</div>
+                  <div><span className="text-green-300 font-mono">rc[5]</span> - 5 random chars (mixed)</div>
+                  <div><span className="text-green-300 font-mono">ru[5]</span> - 5 random chars (UPPER)</div>
+                  <div><span className="text-green-300 font-mono">rl[5]</span> - 5 random chars (lower)</div>
+                  <div><span className="text-purple-300 font-mono">dep_ID</span> - Value from field ID</div>
+                  <div><span className="text-purple-300 font-mono">dep_ID[w1]</span> - 1st word from field</div>
+                  <div><span className="text-orange-300 font-mono">A[5]</span> - Repeat 'A' 5 times</div>
+                  <div><span className="text-yellow-300 font-mono">&lt;[fill]</span> - Fill remaining space</div>
+                  <div><span className="text-cyan-300 font-mono">date[YYYY-MM-DD]</span> - Current date</div>
+                  <div><span className="text-pink-300 font-mono">env_YEAR</span> - Env variable</div>
+                </div>
+              </details>
             </div>
-          </details>
-        </div>
 
-        {/* Two Column Layout */}
-        <div className="flex flex-1 min-h-0 pt-3">
-          {/* Left Section - Rules */}
-          <div className="flex-1 flex flex-col min-w-0 pr-3">
-            <div className="text-[11px] font-semibold text-white/40 mb-2 shrink-0">Rules</div>
-            <div className="flex-1 overflow-y-auto space-y-2 pr-2">
+            {/* Two Column UI Builder Layout */}
+            <div className="flex flex-1 min-h-0 p-5 gap-5 overflow-hidden">
+              {/* Left Section - Rules */}
+              <div className="flex-1 flex flex-col min-w-0">
+                <div className="text-[11px] font-semibold text-white/40 uppercase tracking-wider mb-2 shrink-0">Rules</div>
+                <div className="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar">
               {parts.length === 0 ? (
                 <div className="text-white/40 text-sm text-center py-4">No parts yet. Click buttons to add.</div>
               ) : (
@@ -535,7 +681,7 @@ export default function GenRuleBuilder({
           </div>
 
           {/* Right Section - Preview & Buttons */}
-          <div className="w-[280px] flex flex-col gap-3 shrink-0 border-l border-white/10 pl-3">
+          <div className="w-[340px] flex flex-col gap-3 shrink-0 border-l border-white/10 pl-5 overflow-y-auto custom-scrollbar">
             {/* Preview & Playground */}
             <div className="flex flex-col shrink-0">
               <div className="text-[11px] font-semibold text-white/40 mb-2 shrink-0">Preview</div>
@@ -648,42 +794,49 @@ export default function GenRuleBuilder({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <button
+                  type="button"
                   onClick={() => handleAddPart('static')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Static
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('dep')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Dep
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('random')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Random
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('repeat')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Repeat
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('fill')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Fill
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('date')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
                   + Date
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleAddPart('env')}
                   className="px-2.5 py-1 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors text-xs"
                 >
@@ -691,26 +844,256 @@ export default function GenRuleBuilder({
                 </button>
               </div>
             </div>
-
-            {/* Actions */}
-            <div className="flex justify-end gap-2 shrink-0 mt-auto pt-2">
-              <button
-                onClick={handleCancel}
-                className="px-3 py-1.5 rounded-full bg-white/5 text-white/60 hover:bg-white/10 transition-colors text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleApply}
-                className="px-4 py-1.5 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 transition-colors text-xs font-bold"
-              >
-                Apply
-              </button>
-            </div>
           </div>
         </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          </div>
+        ) : (
+          /* Secondary Free-Type Drag-and-Drop Template Mode */
+          <div className="flex flex-1 min-h-0 overflow-hidden">
+            {/* Left Sidebar: Available SVG Fields & Tokens */}
+            <div className="w-64 sm:w-72 shrink-0 border-r border-white/10 bg-white/[0.02] flex flex-col min-h-0">
+              <div className="p-3 border-b border-white/10 space-y-2 shrink-0">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                    Available Fields
+                  </span>
+                  <span className="text-[10px] font-mono text-white/35">
+                    {filteredFields.length}
+                  </span>
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-white/35 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={fieldSearch}
+                    onChange={(e) => setFieldSearch(e.target.value)}
+                    placeholder="Search fields…"
+                    className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-white/30 outline-none focus:border-white/30"
+                  />
+                </div>
+                <p className="text-[10px] text-white/35 leading-snug">
+                  Drag any field into the editor, or click to insert at cursor.
+                </p>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5 custom-scrollbar">
+                {filteredFields.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-white/30">
+                    No matching fields
+                  </div>
+                ) : (
+                  filteredFields.map((field) => {
+                    const token = `{{${field}}}`;
+                    const sample = currentFieldValues[field];
+                    return (
+                      <div
+                        key={field}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(FIELD_DRAG_MIME, token);
+                          e.dataTransfer.setData("text/plain", token);
+                          e.dataTransfer.effectAllowed = "copy";
+                        }}
+                        onClick={() => {
+                          if (activeEditorTab !== "edit") setActiveEditorTab("edit");
+                          requestAnimationFrame(() => editorRef.current?.insertToken(token));
+                        }}
+                        className="group flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-emerald-500/10 hover:border-emerald-400/40 px-2.5 py-2 cursor-grab active:cursor-grabbing transition-colors"
+                        title={`Drag or click to insert ${token}`}
+                      >
+                        <GripVertical className="w-3.5 h-3.5 text-white/25 group-hover:text-emerald-300 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-medium text-white/90 truncate">
+                            {field.replace(/_/g, " ")}
+                          </div>
+                          <div className="font-mono text-[10px] text-emerald-300/75 truncate">
+                            {token}
+                          </div>
+                          {sample && (
+                            <div className="text-[10px] text-white/35 truncate mt-0.5">
+                              {sample}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+
+                <div className="pt-3 mt-2 border-t border-white/10 space-y-1.5">
+                  <div className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-purple-300/70">
+                    <Sparkles className="w-3 h-3" />
+                    Dynamic Tokens
+                  </div>
+                  {QUICK_TOKENS.map((qt) => (
+                    <div
+                      key={qt.token}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(FIELD_DRAG_MIME, qt.token);
+                        e.dataTransfer.setData("text/plain", qt.token);
+                        e.dataTransfer.effectAllowed = "copy";
+                      }}
+                      onClick={() => {
+                        if (activeEditorTab !== "edit") setActiveEditorTab("edit");
+                        requestAnimationFrame(() => editorRef.current?.insertToken(qt.token));
+                      }}
+                      className="group flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] hover:bg-purple-500/10 hover:border-purple-400/40 px-2.5 py-1.5 cursor-grab active:cursor-grabbing transition-colors"
+                    >
+                      <span className="text-[11px] text-white/75 truncate">{qt.label}</span>
+                      <span className="font-mono text-[10px] text-purple-300/80 shrink-0">
+                        {qt.token}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Pane: Edit | Text Preview */}
+            <div className="flex-1 flex flex-col min-w-0 min-h-0 p-4 gap-3">
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <div className="inline-flex rounded-lg bg-white/5 border border-white/10 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setActiveEditorTab("edit")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                      activeEditorTab === "edit"
+                        ? "bg-white/15 text-white shadow-sm"
+                        : "text-white/55 hover:text-white"
+                    )}
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    Edit
+                    {templateLint.stats.errorCount > 0 && (
+                      <span className="ml-0.5 rounded-full bg-red-500/25 border border-red-400/50 px-1.5 py-0 text-[10px] text-red-200">
+                        {templateLint.stats.errorCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveEditorTab("text")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors",
+                      activeEditorTab === "text"
+                        ? "bg-white/15 text-white shadow-sm"
+                        : "text-white/55 hover:text-white"
+                    )}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Text Preview
+                  </button>
+                </div>
+
+                {activeEditorTab === "text" && (
+                  <button
+                    type="button"
+                    onClick={handleCopyPreview}
+                    disabled={!templatePreview.renderedText}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/15 text-[11px] text-white/70 hover:text-white hover:bg-white/10 disabled:opacity-40 transition-colors"
+                  >
+                    {copiedPreview ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy Rendered Text
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {activeEditorTab === "edit" ? (
+                <CodeTemplateEditor
+                  ref={editorRef}
+                  value={templateText}
+                  onChange={setTemplateText}
+                  lint={templateLint}
+                />
+              ) : (
+                <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-white/15 bg-[#0b0d12] overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] text-white/50 shrink-0">
+                    <span className="font-semibold uppercase tracking-wider">
+                      Resolved Text Output
+                    </span>
+                    <div className="flex items-center gap-3 font-mono text-[10px]">
+                      <span>{templatePreview.renderedText.split("\n").length} lines</span>
+                      <span>{templatePreview.renderedText.length} chars</span>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                    {templatePreview.segments.length === 0 ? (
+                      <span className="text-xs text-white/30">
+                        Nothing to preview yet — paste text or drag fields in the Edit tab.
+                      </span>
+                    ) : (
+                      <pre className="font-mono text-[13px] leading-[1.7] whitespace-pre-wrap break-words text-white/85">
+                        {templatePreview.segments.map((seg, idx) => {
+                          if (seg.type === "resolved") {
+                            return (
+                              <span
+                                key={idx}
+                                title={`Resolved from {{${seg.fieldName}}}`}
+                                className="rounded-[3px] bg-emerald-500/20 text-emerald-200 px-0.5 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.4)]"
+                              >
+                                {seg.text}
+                              </span>
+                            );
+                          }
+                          if (seg.type === "empty") {
+                            return (
+                              <span
+                                key={idx}
+                                title={`Field {{${seg.fieldName}}} currently has no sample text`}
+                                className="rounded-[3px] bg-amber-500/15 text-amber-300/80 px-0.5 border border-dashed border-amber-400/40"
+                              >
+                                {seg.text}
+                              </span>
+                            );
+                          }
+                          return <span key={idx}>{seg.text}</span>;
+                        })}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Shared Footer */}
+        <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/10 bg-white/[0.02] shrink-0">
+          <div className="text-[11px] text-white/40 truncate">
+            {builderMode === "ui"
+              ? "Click buttons to stack rule parts, drag rows to reorder, or switch to Template for free-type editing."
+              : "Paste text and drag fields from the left — synced with UI Builder."}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="px-3.5 py-1.5 rounded-full bg-white/5 text-white/60 hover:bg-white/10 transition-colors text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleApply}
+              className="px-5 py-1.5 rounded-full bg-primary/20 border border-primary/40 text-primary hover:bg-primary/30 transition-colors text-xs font-bold"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

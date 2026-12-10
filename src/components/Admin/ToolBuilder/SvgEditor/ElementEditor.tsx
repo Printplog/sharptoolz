@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { SvgElement } from "@/lib/utils/parseSvgElements";
 import { toast } from "sonner";
 import IdEditor from "./IdEditor/index";
+import GenRuleBuilder from "./IdEditor/GenRuleBuilder";
 import QRCodeBuilder from "./IdEditor/QRCodeBuilder";
 import { DebouncedTextarea } from "@/components/ui/debounced-inputs";
 import { validateSvgId } from "@/lib/utils/svgIdValidator";
@@ -477,7 +478,7 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
                   }
                 />
               ) : (
-                <QRCodeBuilder
+                <GenRuleBuilder
                   value={currentGenRule}
                   onChange={handleGenRuleChange}
                   allElements={allElements}
@@ -486,7 +487,7 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
                   onOpenChange={setShowGenBuilder}
                   currentFieldValues={currentFieldValues}
                   defaultTextContent={localElement.innerText || ""}
-                  editorKind="gen"
+                  isQr={false}
                   trigger={
                     <Button variant="outline" className="shrink-0 bg-white/5 border-white/20 hover:bg-white/10 gap-2 rounded-full">
                       <Wand2 className="w-3.5 h-3.5 text-purple-400" />
