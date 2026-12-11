@@ -867,7 +867,7 @@ export default function QRCodeBuilder({
                               <Plus className="w-3 h-3" />
                             </button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent className="bg-black/95 border-white/20 text-white z-[110]">
+                          <DropdownMenuContent className="bg-black/95 border-white/20 text-white">
                             <DropdownMenuItem onClick={() => handleAddPartToRow(rowIndex, 'static')}>+ Static</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAddPartToRow(rowIndex, 'dep')}>+ Dep</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleAddPartToRow(rowIndex, 'random')}>+ Random</DropdownMenuItem>
@@ -1033,7 +1033,7 @@ function PatternPartEditor({
                 <SelectTrigger className="flex-1 min-w-[130px] h-7 text-[10px] bg-white/5 border-white/10">
                   <SelectValue placeholder="Field" />
                 </SelectTrigger>
-                <SelectContent className="bg-black/95 border-white/20 text-white z-[120]">
+                <SelectContent className="bg-black/95 border-white/20 text-white">
                   {availableFields.map((field) => (
                     <SelectItem key={field} value={field} className="text-xs">
                       {field}
@@ -1069,7 +1069,7 @@ function PatternPartEditor({
                 <SelectTrigger className="h-7 text-[10px] bg-white/5 border-white/10">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-black/95 border-white/20 text-white z-[120]">
+                <SelectContent className="bg-black/95 border-white/20 text-white">
                   <SelectItem value="number" className="text-xs">Number</SelectItem>
                   <SelectItem value="letter" className="text-xs">Letter</SelectItem>
                   <SelectItem value="both" className="text-xs">Both</SelectItem>
@@ -1084,7 +1084,7 @@ function PatternPartEditor({
                   <SelectTrigger className="h-7 text-[10px] bg-white/5 border-white/10">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-black/95 border-white/20 text-white z-[120]">
+                  <SelectContent className="bg-black/95 border-white/20 text-white">
                     <SelectItem value="uppercase" className="text-xs">Upper</SelectItem>
                     <SelectItem value="lowercase" className="text-xs">Lower</SelectItem>
                     <SelectItem value="mixed" className="text-xs">Mixed</SelectItem>
@@ -1151,7 +1151,7 @@ function PatternPartEditor({
               <SelectTrigger className="w-full h-7 text-[10px] bg-white/5 border-white/10">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-black/95 border-white/20 text-white z-[120]">
+              <SelectContent className="bg-black/95 border-white/20 text-white">
                 <SelectItem value="PLATFORM" className="text-xs">Platform Name</SelectItem>
                 <SelectItem value="YEAR" className="text-xs">Current Year</SelectItem>
                 <SelectItem value="USER_ID" className="text-xs">User ID</SelectItem>

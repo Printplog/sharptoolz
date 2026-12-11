@@ -1,5 +1,6 @@
 import { CollapsiblePanel } from "./components/CollapsiblePanel";
 import { TextMaskSettings } from "./ElementEditor/TextMaskSettings";
+import { ImageFilterSettings } from "./ElementEditor/ImageFilterSettings";
 // ElementEditor component for editing individual SVG elements
 import { forwardRef, useEffect, useState, useMemo, useRef } from "react";
 import { Input } from "@/components/ui/input";
@@ -198,7 +199,7 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
         : currentBarcodeRule;
     const currentSymbologyCategory = getSymbology(currentSymbology)?.category ?? "Linear";
     
-    const genRuleMatch = currentId.match(/(?:gen_|qrcode_)(.*?)(?=\.track_|\.tracking_id|\.link_|\.grayscale|\.hide_|\.mode|$)/);
+    const genRuleMatch = currentId.match(/(?:gen_|qrcode_)(.*?)(?=\.track_|\.tracking_id|\.link_|\.grayscale|\.invert|\.hide_|\.mode|$)/);
     const currentGenRule = genRuleMatch ? genRuleMatch[1] : "";
     const isQrAuto = isQrField && currentGenRule.startsWith("AUTO:");
     const hasCustomQrRule = isQrField && Boolean(currentGenRule.replace(/^AUTO:/, ""));
@@ -227,7 +228,7 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
       let prefixPart = currentId;
       let suffixPart = "";
 
-      const lateModifiers = [".track_", ".tracking_id", ".link_", ".grayscale", ".hide_", ".mode"];
+      const lateModifiers = [".track_", ".tracking_id", ".link_", ".grayscale", ".invert", ".hide_", ".mode"];
       let lateModIndex = -1;
       for (const mod of lateModifiers) {
         const idx = currentId.indexOf(mod);
@@ -541,6 +542,7 @@ const ElementEditor = forwardRef<HTMLDivElement, ElementEditorProps>(
         {['image', 'text', 'rect', 'circle', 'ellipse', 'path', 'g', 'use'].includes(localElement.tag) && (
           <CollapsiblePanel id="element-styling" title="Styling" defaultOpen>
             <TextMaskSettings element={localElement} elements={allElements} onChange={handleLocalUpdate} />
+            <ImageFilterSettings element={localElement} onChange={handleLocalUpdate} />
           </CollapsiblePanel>
         )}
 

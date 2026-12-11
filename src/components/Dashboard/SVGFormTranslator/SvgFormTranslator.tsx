@@ -392,6 +392,7 @@ export default function SvgFormTranslator({ isPurchased, templateId: templateIdP
           Default: f.defaultValue,
           DependsOn: f.dependsOn || '-',
           Grayscale: f.requiresGrayscale ? `Yes (${f.grayscaleIntensity}%)` : 'No',
+          Invert: f.requiresInvert ? `Yes (${f.invertIntensity}%)` : 'No',
           Editable: f.editable ? '✓' : '-',
           Tracking: f.trackingRole || '-',
         }));

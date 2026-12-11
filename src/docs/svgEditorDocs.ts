@@ -186,6 +186,28 @@ export const svgEditorDocs: DocSection[] = [
     ]
   },
   {
+    id: "invert-extension",
+    title: ".invert Extension",
+    content: "Applies an inverse black-and-white (negative / ghost portrait) filter to images — converts to grayscale and inverts tones while preserving transparency. Works with .upload, .file, .fixed, and .depends_ fields.",
+    codeExamples: [
+      {
+        title: "Full Inverse B&W",
+        code: "Ghost_Photo.upload.invert",
+        description: "Renders the uploaded image as a 100% inverse black-and-white negative"
+      },
+      {
+        title: "Ghost Portrait via Depends",
+        code: "Picture.upload\nGhost_Picture.depends_Picture.invert",
+        description: "Copies the user's Picture and renders the copy as an inverse B&W ghost portrait (great for ID cards and passports)"
+      },
+      {
+        title: "Partial Inverse B&W",
+        code: "Watermark.fixed.invert_80",
+        description: "Applies 80% inverse black-and-white intensity to baked .fixed artwork"
+      }
+    ]
+  },
+  {
     id: "flip-transform",
     title: "Flip Horizontal / Vertical",
     content: "Flip lives under Transform in the element editor, next to rotate — not in the ID. Flip H mirrors left-right, Flip V mirrors top-bottom, around the element center. It is stored directly in the transform attribute (translate + scale(-1, 1)) so it previews instantly and composes with rotate/translate/scale. Works on text, images, groups and any element. Combine both for a 180-degree mirror.",
@@ -547,7 +569,7 @@ export const svgEditorDocs: DocSection[] = [
   {
     id: "dependencies",
     title: ".depends Extension",
-    content: "Create field dependencies with extraction support. Fields can copy values from other fields or extract specific parts like words or characters. IMPORTANT: .depends_ is an extension (not a field type) but MUST come FIRST after the base ID (position 1). It REPLACES the need for a field type — do not add .text, .upload etc. alongside it. After .depends_, .grayscale (or .grayscale_N) and .track_ROLE are allowed.",
+    content: "Create field dependencies with extraction support. Fields can copy values from other fields or extract specific parts like words or characters. IMPORTANT: .depends_ is an extension (not a field type) but MUST come FIRST after the base ID (position 1). It REPLACES the need for a field type — do not add .text, .upload etc. alongside it. After .depends_, .grayscale (or .grayscale_N), .invert (or .invert_N), and .track_ROLE are allowed.",
     codeExamples: [
       {
         title: "Simple Copy (Text)",
@@ -587,7 +609,7 @@ export const svgEditorDocs: DocSection[] = [
       {
         title: "Image Dependency",
         code: "Photo.upload\nPhoto_Copy.depends_Photo",
-        description: "Photo_Copy automatically copies the image from Photo. The dependent field is hidden from the form. Add .grayscale to Photo_Copy explicitly if you want it in grayscale."
+        description: "Photo_Copy automatically copies the image from Photo. The dependent field is hidden from the form. Add .grayscale or .invert to Photo_Copy explicitly if you want it filtered."
       },
       {
         title: "Signature Dependency",
@@ -669,7 +691,7 @@ export const svgEditorDocs: DocSection[] = [
       {
         title: "Fixed (Baked) Content",
         code: "Logo.fixed\nPhoto.fixed.mask_Title",
-        description: "Fixed is a field type that never shows in the user form: the element keeps its template value. Use it for logos, backgrounds and baked art. Mask, grayscale and transforms still apply, so Photo.fixed.mask_Title shows a baked photo inside the Title letters with no upload box. Any drawable layer (image, text, shape, group) can be masked; the mask source is a text layer."
+        description: "Fixed is a field type that never shows in the user form: the element keeps its template value. Use it for logos, backgrounds and baked art. Mask, grayscale, invert and transforms still apply, so Photo.fixed.mask_Title shows a baked photo inside the Title letters with no upload box. Any drawable layer (image, text, shape, group) can be masked; the mask source is a text layer."
       },
       {
         title: "Fill Pattern",

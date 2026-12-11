@@ -441,7 +441,7 @@ export default function GenRuleBuilder({
                             <SelectTrigger className="col-span-2 w-full min-w-0 h-8 text-xs bg-white/10 border-white/20 text-white focus:ring-0 focus:border-white/40 [&>span]:truncate">
                               <SelectValue placeholder="Select field..." />
                             </SelectTrigger>
-                            <SelectContent className="bg-black/95 border-white/20 z-[101]">
+                            <SelectContent className="bg-black/95 border-white/20">
                               {availableFields.map(field => (
                                 <SelectItem key={field} value={field} className="text-white">
                                   {field}
@@ -480,7 +480,7 @@ export default function GenRuleBuilder({
                               <SelectTrigger className="flex-1 h-8 text-xs bg-white/10 border-white/20 text-white focus:ring-0 focus:border-white/40">
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent className="bg-black/95 border-white/20 z-[101]">
+                              <SelectContent className="bg-black/95 border-white/20">
                                 <SelectItem value="number" className="text-white">Number</SelectItem>
                                 <SelectItem value="letter" className="text-white">Letter</SelectItem>
                                 <SelectItem value="both" className="text-white">Both</SelectItem>
@@ -494,7 +494,7 @@ export default function GenRuleBuilder({
                                 <SelectTrigger className="w-24 h-8 text-xs bg-white/10 border-white/20 text-white focus:ring-0 focus:border-white/40">
                                   <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="bg-black/95 border-white/20 z-[101]">
+                                <SelectContent className="bg-black/95 border-white/20">
                                   <SelectItem value="uppercase" className="text-white">Uppercase</SelectItem>
                                   <SelectItem value="lowercase" className="text-white">Lowercase</SelectItem>
                                   <SelectItem value="mixed" className="text-white">Mixed</SelectItem>
@@ -644,7 +644,7 @@ export default function GenRuleBuilder({
                             <SelectTrigger className="flex-1 h-8 text-xs bg-white/10 border-white/20 text-white focus:ring-0 focus:border-white/40">
                               <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="bg-black/95 border-white/20 z-[101]">
+                            <SelectContent className="bg-black/95 border-white/20">
                               <SelectItem value="PLATFORM" className="text-white">Platform Name</SelectItem>
                               <SelectItem value="YEAR" className="text-white">Current Year</SelectItem>
                               <SelectItem value="USER_ID" className="text-white">User ID</SelectItem>

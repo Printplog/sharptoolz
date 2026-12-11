@@ -3,6 +3,7 @@ import { extractFromDependency, dateFormatsOf } from "./fieldExtractor";
 import { generateQrDataUrlSync } from "./qrGenerator";
 import { generateBarcodeDataUrlSync } from "./barcodeGenerator";
 import { isFixedAspect } from "./barcodeSymbologies";
+import { applySvgImageFilter } from "./svgImageFilters";
 
 /**
  * Optimized version that only updates specific fields instead of processing all fields
@@ -161,6 +162,7 @@ export default function updateSvgFromFormDataOptimized(
               el.setAttribute("preserveAspectRatio", keepAspect ? "xMidYMid meet" : "none");
             }
           }
+          applySvgImageFilter(doc, el, field);
           break;
         }
         case "hide": {
@@ -184,6 +186,25 @@ export default function updateSvgFromFormDataOptimized(
           break;
         }
         default: {
+          const tagName = el.tagName.toLowerCase();
+          if (tagName === "image" || tagName === "use") {
+            const isImageValue = typeof value === 'string' && (value.startsWith('data:image/') || value.startsWith('blob:') || value.includes('base64'));
+            if (isImageValue && value && value.trim() !== "") {
+              const hrefNS = "http://www.w3.org/1999/xlink";
+              let targetEl: Element = el;
+              if (tagName === "use") {
+                const hrefAttr = el.getAttribute("href") || el.getAttributeNS(hrefNS, "href") || "";
+                if (hrefAttr.startsWith("#")) {
+                  const referencedEl = doc.getElementById(hrefAttr.substring(1));
+                  if (referencedEl) targetEl = referencedEl as Element;
+                }
+              }
+              targetEl.setAttributeNS(hrefNS, "href", value);
+              targetEl.setAttribute("href", value);
+            }
+            applySvgImageFilter(doc, el, field);
+            break;
+          }
           const stringValue = value === null || value === undefined ? "" : String(value);
           const shouldSkipUpdate = !field.touched && stringValue === "";
           if (shouldSkipUpdate) {

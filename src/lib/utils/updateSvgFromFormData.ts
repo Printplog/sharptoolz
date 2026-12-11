@@ -4,6 +4,7 @@ import { applyWrappedText, getSvgElementStyle } from "./textWrapping";
 import { generateQrDataUrlSync } from "./qrGenerator";
 import { generateBarcodeDataUrlSync } from "./barcodeGenerator";
 import { isFixedAspect } from "./barcodeSymbologies";
+import { applySvgImageFilter } from "./svgImageFilters";
 import type { FormField } from "@/types";
 
 export default function updateSvgFromFormData(svgSource: string, fields: FormField[]): string;
@@ -423,27 +424,9 @@ export default function updateSvgFromFormData(svgSource: string | Document, fiel
             el.setAttribute("preserveAspectRatio", keepAspect ? "xMidYMid meet" : "none");
           }
 
-          // Apply grayscale SVG filter when this depends/fixed field explicitly has .grayscale.
+          // Apply grayscale / inverse B&W SVG filter when this depends/fixed field has .grayscale / .invert.
           // Runs even with an empty value so baked .fixed art keeps its filter.
-          if ((field.dependsOn || fieldType === "fixed") && field.requiresGrayscale) {
-            const intensity = Number(field.grayscaleIntensity ?? 100);
-            let defs = doc.querySelector('defs');
-            if (!defs) {
-              defs = doc.createElementNS('http://www.w3.org/2000/svg', 'defs');
-              doc.documentElement.prepend(defs);
-            }
-            const filterId = `_gs_${field.id.replace(/[^a-zA-Z0-9]/g, '_')}`;
-            if (!doc.getElementById(filterId)) {
-              const filter = doc.createElementNS('http://www.w3.org/2000/svg', 'filter');
-              filter.setAttribute('id', filterId);
-              const cm = doc.createElementNS('http://www.w3.org/2000/svg', 'feColorMatrix');
-              cm.setAttribute('type', 'saturate');
-              cm.setAttribute('values', String(1 - intensity / 100));
-              filter.appendChild(cm);
-              defs.appendChild(filter);
-            }
-            el.setAttribute('filter', `url(#${filterId})`);
-          }
+          applySvgImageFilter(doc, el, field);
         }
         // 3. TEXT-LIKE TAGS: <text>, <tspan>, etc.
         else {

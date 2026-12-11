@@ -21,6 +21,7 @@ import { useMutation } from "@tanstack/react-query";
 import { removeBackground } from "@/api/apiEndpoints";
 import { LazyImage } from "@/components/LazyImage";
 import ImageCropper, { type ImageCropperRef } from "./ImageCropper";
+import { applyImageFiltersToCanvas } from "@/lib/utils/svgImageFilters";
 
 interface ImageCropUploadProps {
   fieldId: string;
@@ -31,6 +32,8 @@ interface ImageCropUploadProps {
   disabled?: boolean;
   requiresGrayscale?: boolean;
   grayscaleIntensity?: number;
+  requiresInvert?: boolean;
+  invertIntensity?: number;
   targetAspectRatio?: number;
 }
 
@@ -43,6 +46,8 @@ export default function ImageCropUpload({
   disabled = false,
   requiresGrayscale = false,
   grayscaleIntensity = 100,
+  requiresInvert = false,
+  invertIntensity = 100,
   targetAspectRatio,
 }: ImageCropUploadProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -81,41 +86,15 @@ export default function ImageCropUpload({
     }
   }, [isDialogOpen]);
 
-  const applyGrayscaleToImage = useCallback(
-    (imageSrc: string): Promise<string> => {
-      if (!requiresGrayscale) return Promise.resolve(imageSrc);
-      const alpha = Math.max(0, Math.min(100, grayscaleIntensity ?? 100)) / 100;
-      if (alpha === 0) return Promise.resolve(imageSrc);
-
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          try {
-            const canvas = document.createElement("canvas");
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) return reject(new Error("2D context failed"));
-            ctx.drawImage(img, 0, 0);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const data = imageData.data;
-            for (let i = 0; i < data.length; i += 4) {
-              const r = data[i], g = data[i + 1], b = data[i + 2];
-              const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-              data[i] = r + (gray - r) * alpha;
-              data[i + 1] = g + (gray - g) * alpha;
-              data[i + 2] = b + (gray - b) * alpha;
-            }
-            ctx.putImageData(imageData, 0, 0);
-            resolve(canvas.toDataURL("image/png"));
-          } catch (e) { reject(e); }
-        };
-        img.onerror = () => reject(new Error("Image load failed"));
-        img.src = imageSrc;
-      });
-    },
-    [requiresGrayscale, grayscaleIntensity]
+  const applyImageFilters = useCallback(
+    (imageSrc: string): Promise<string> =>
+      applyImageFiltersToCanvas(imageSrc, {
+        requiresGrayscale,
+        grayscaleIntensity,
+        requiresInvert,
+        invertIntensity,
+      }),
+    [requiresGrayscale, grayscaleIntensity, requiresInvert, invertIntensity]
   );
 
   // Sync with store - only when dialog is closed and values actually differ
@@ -178,12 +157,12 @@ export default function ImageCropUpload({
     void hasTransparentEdges(croppedDataUrl).then(setCroppedIsTransparent);
   }, []);
 
-  // Final insertion — closes dialog, applies grayscale, calls onImageSelect
+  // Final insertion — closes dialog, applies grayscale/invert, calls onImageSelect
   const finalizeAndClose = useCallback(async (imageDataUrl: string) => {
     setIsDialogOpen(false);
     setIsInserting(true);
     try {
-      const processed = await applyGrayscaleToImage(imageDataUrl);
+      const processed = await applyImageFilters(imageDataUrl);
       onImageSelect(fieldId, processed, annotationResult?.rotation || 0);
       toast.success("Image applied ✨");
     } catch (e) {
@@ -192,7 +171,7 @@ export default function ImageCropUpload({
     } finally {
       setIsInserting(false);
     }
-  }, [applyGrayscaleToImage, onImageSelect, fieldId, annotationResult]);
+  }, [applyImageFilters, onImageSelect, fieldId, annotationResult]);
 
   // Most templates are designed for photos without a background, so check first
   const handleSaveAsIs = () => {

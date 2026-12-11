@@ -684,6 +684,8 @@ const FormFieldComponent: React.FC<{
               disabled={isFieldDisabled}
               requiresGrayscale={field.requiresGrayscale}
               grayscaleIntensity={field.grayscaleIntensity}
+              requiresInvert={field.requiresInvert}
+              invertIntensity={field.invertIntensity}
               targetAspectRatio={field.aspectRatio}
             />
           </div>
