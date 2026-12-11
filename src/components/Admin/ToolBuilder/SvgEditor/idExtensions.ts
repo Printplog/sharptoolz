@@ -141,7 +141,7 @@ export const EXTENSIONS: ExtensionDefinition[] = [
     helper: "Show this image inside a text layer. Choose its base ID, for example Title. Remove .mask_Title to release the mask.",
     requiresValue: true,
     valuePlaceholder: "Text layer ID",
-    allowedAfter: ["upload", "file", "fixed", "editable", "grayscale"],
+    allowedAfter: ["upload", "file", "fixed", "editable", "grayscale", "invert"],
   },
   {
     key: "depends",
@@ -198,6 +198,7 @@ export const EXTENSIONS: ExtensionDefinition[] = [
       "hide_unchecked",
       "depends",
       "grayscale",
+      "invert",
     ],
   },
   {
@@ -236,6 +237,7 @@ export const EXTENSIONS: ExtensionDefinition[] = [
       "gen_rule",
       "mode",
       "grayscale",
+      "invert",
       "depends",
       "showIf",
     ],
@@ -287,7 +289,15 @@ export const EXTENSIONS: ExtensionDefinition[] = [
     helper: "Force grayscale rendering. Use on .upload/.file/.fixed fields, or on .depends_ fields for independent grayscale. .grayscale for 100% or .grayscale_50 for custom intensity.",
     requiresValue: false, // Optional intensity
     valuePlaceholder: "Enter intensity (0-100, e.g., 80)",
-    allowedAfter: ["upload", "file", "fixed", "depends", "editable", "mask"],
+    allowedAfter: ["upload", "file", "fixed", "depends", "editable", "mask", "invert"],
+  },
+  {
+    key: "invert",
+    label: "Invert (B&W)",
+    helper: "Inverse black & white (negative) filter — great for ghost ID portraits. Use on .upload/.file/.fixed or .depends_ fields. .invert for 100% or .invert_80 for custom intensity.",
+    requiresValue: false, // Optional intensity
+    valuePlaceholder: "Enter intensity (0-100, e.g., 80)",
+    allowedAfter: ["upload", "file", "fixed", "depends", "editable", "mask", "grayscale"],
   },
   {
     key: "showIf",
@@ -300,7 +310,7 @@ export const EXTENSIONS: ExtensionDefinition[] = [
       "upload", "fixed", "tel", "password", "range", "color", "file", "status", "sign", "qrcode", "barcode",
       "hide", "hide_checked", "hide_unchecked",
       "editable", "max", "min", "tracking_id", "date_format", "gen_rule", "select",
-      "grayscale",
+      "grayscale", "invert",
     ],
   },
 ];
@@ -427,7 +437,7 @@ export function getSuggestions(id: string): ExtensionDefinition[] {
     return FIELD_TYPES;
   }
 
-  // After depends_, grayscale and track_ are allowed — never suggest field types
+  // After depends_, grayscale, invert and track_ are allowed — never suggest field types
   if (hasDepends && !fieldType) {
     const suggested: ExtensionDefinition[] = [];
     for (const ext of EXTENSIONS) {

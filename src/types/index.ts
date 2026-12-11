@@ -153,6 +153,8 @@ export interface FormField {
   showIf?: { fieldId: string; value: string }; // Show field only when another field's value matches
   requiresGrayscale?: boolean; // Whether uploaded images should be forced to grayscale
   grayscaleIntensity?: number; // Grayscale intensity percentage (0-100)
+  requiresInvert?: boolean; // Whether image should render as inverse black & white (negative)
+  invertIntensity?: number; // Inverse B&W intensity percentage (0-100)
   touched?: boolean; // Frontend-only flag to know if user modified the field
   rotation?: number; // Rotation in degrees for image fields (applied via transform)
   attributes?: Record<string, string>; // Store additional SVG attributes like data-max-width

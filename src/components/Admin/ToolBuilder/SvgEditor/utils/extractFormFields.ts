@@ -50,7 +50,7 @@ export function extractFormFieldsFromElements(
           const afterGen = el.id.substring(genIndex + 5); // +5 for '.gen_'
           // Find the next extension (starts with dot followed by a known extension prefix)
           // Or take everything to the end
-          const extensionPatterns = ['max_', 'min_', 'editable', 'track', 'link', 'date_format', 'mode', 'hide_', 'grayscale', 'select_', 'depends_', 'tracking_id', 'text', 'email', 'number', 'checkbox', 'gen_', 'date'];
+          const extensionPatterns = ['max_', 'min_', 'editable', 'track', 'link', 'date_format', 'mode', 'hide_', 'grayscale', 'invert', 'select_', 'depends_', 'tracking_id', 'text', 'email', 'number', 'checkbox', 'gen_', 'date'];
           let nextExtIndex = -1;
           for (const pattern of extensionPatterns) {
             const index = afterGen.indexOf(`.${pattern}`);

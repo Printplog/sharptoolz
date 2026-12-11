@@ -74,12 +74,14 @@ export function extractFieldsFromElements(elements: SvgElement[]): FormField[] {
     let isTrackingId = false;
     let trackingRole: string | undefined;
     let requiresGrayscale = false;
+    let requiresInvert = false;
 
     extensions.forEach(ext => {
       if (ext.startsWith("gen_")) generationRule = ext.replace("gen_", "");
       if (ext === "tracking_id") isTrackingId = true;
       if (ext.startsWith("track_")) trackingRole = ext.replace("track_", "");
       if (ext.startsWith("grayscale")) requiresGrayscale = true;
+      if (ext.startsWith("invert")) requiresInvert = true;
     });
 
     // 4. Create or Update Field
@@ -94,6 +96,7 @@ export function extractFieldsFromElements(elements: SvgElement[]): FormField[] {
       isTrackingId,
       trackingRole,
       requiresGrayscale,
+      requiresInvert,
       helperText: el.attributes["data-helper"],
       attributes: el.attributes
     };

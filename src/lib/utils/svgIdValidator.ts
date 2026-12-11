@@ -170,8 +170,59 @@ export function validateSvgId(id: string): ValidationResult {
         }
       }
 
-      // Check for duplicates
-      if (isFlagExtension) {
+      const filterBase = partBase.toLowerCase();
+
+      // Validate intensity value (0-100) for .grayscale_N / .invert_N
+      if (
+        (filterBase === "grayscale" || filterBase === "invert") &&
+        part.toLowerCase() !== filterBase &&
+        part.toLowerCase().startsWith(filterBase + "_")
+      ) {
+        const suffix = part.slice(filterBase.length + 1);
+        if (suffix.length > 0) {
+          if (!/^\d+$/.test(suffix)) {
+            return {
+              valid: false,
+              error: `❌ '.${part}' intensity must be a whole number from 0 to 100 (e.g., .${filterBase}_80).`,
+              parts,
+              baseId,
+            };
+          }
+          const intensity = Number(suffix);
+          if (intensity < 0 || intensity > 100) {
+            return {
+              valid: false,
+              error: `❌ '.${part}' intensity must be between 0 and 100 (e.g., .${filterBase}_80).`,
+              parts,
+              baseId,
+            };
+          }
+        }
+      }
+
+      // Image filters only work on upload, file, fixed, or depends_ fields
+      if (filterBase === "grayscale" || filterBase === "invert") {
+        const primary = parts[1] || "";
+        const primaryBase = primary.split("_")[0];
+        if (!["upload", "file", "fixed"].includes(primaryBase) && !primary.startsWith("depends_")) {
+          return {
+            valid: false,
+            error: `❌ '.${part}' can only be used on image or dependency fields (.upload, .file, .fixed, .depends_).`,
+            parts,
+            baseId,
+          };
+        }
+      }
+
+      // Check for duplicates (grayscale + grayscale_N and invert + invert_N share a family)
+      if (filterBase === "grayscale" || filterBase === "invert") {
+        if (parts.slice(1, i).some(p => {
+          const lower = p.toLowerCase();
+          return lower === filterBase || lower.startsWith(filterBase + "_");
+        })) {
+          return { valid: false, error: `❌ Duplicate extension '.${filterBase}' not allowed.`, parts, baseId };
+        }
+      } else if (isFlagExtension) {
         if (parts.slice(1, i).some(p => p.toLowerCase() === part.toLowerCase())) {
           return { valid: false, error: `❌ Duplicate extension '.${part}' not allowed.`, parts, baseId };
         }

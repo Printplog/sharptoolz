@@ -27,6 +27,8 @@ const parseSvgToFormFields = (svgText: string): FormField[] => {
     let generationMode: string | undefined;
     let requiresGrayscale = false;
     let grayscaleIntensity: number | undefined;
+    let requiresInvert = false;
+    let invertIntensity: number | undefined;
     const svgElementId = id;
 
     // If it's a select option
@@ -71,6 +73,14 @@ const parseSvgToFormFields = (svgText: string): FormField[] => {
         const raw = part.slice("grayscale_".length);
         const parsed = parseInt(raw, 10);
         grayscaleIntensity = Number.isNaN(parsed) ? 100 : Math.max(0, Math.min(100, parsed));
+      } else if (part === "invert") {
+        requiresInvert = true;
+        invertIntensity = 100;
+      } else if (part.startsWith("invert_")) {
+        requiresInvert = true;
+        const raw = part.slice("invert_".length);
+        const parsed = parseInt(raw, 10);
+        invertIntensity = Number.isNaN(parsed) ? 100 : Math.max(0, Math.min(100, parsed));
       } else if (part.startsWith("mask_")) {
         maskSource = part.slice(5);
       } else if (part.startsWith("max_")) {
@@ -123,6 +133,7 @@ const parseSvgToFormFields = (svgText: string): FormField[] => {
       currentValue: type === "checkbox" ? false : textContent,
       ...(maskSource ? { maskSource } : {}),
       ...(requiresGrayscale ? { requiresGrayscale: true as const, grayscaleIntensity: grayscaleIntensity ?? 100 } : {}),
+      ...(requiresInvert ? { requiresInvert: true as const, invertIntensity: invertIntensity ?? 100 } : {}),
       ...(max ? { max } : {}),
       ...(dateFormat ? { dateFormat } : {}),
       ...(generationRule ? { generationRule } : {}),
